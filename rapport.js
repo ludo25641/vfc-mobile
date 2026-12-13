@@ -79,7 +79,7 @@
     const nor = (P.age && root.VFC && root.VFC.normeRmssd) ? root.VFC.normeRmssd(P.age, P.sexe) : null;
     const lignes = [
       ['Fréquence cardiaque moyenne', f0(moy(fc)) + ' bpm', 'Min – max : ' + f0(Math.min(...fc.filter(v => v !== null))) + ' – ' + f0(Math.max(...fc.filter(v => v !== null))) + ' bpm'],
-      ['RMSSD médian (tonus au repos)', f1(med(rm)) + ' ms', 'Début ' + f1(debut) + ' ms, fin ' + f1(fin) + ' ms' + (nor ? '  ·  repère ' + P.age + ' ans : ' + f0(nor.bas) + ' à ' + f0(nor.haut) + ' ms' : '')],
+      ['RMSSD médian (séance entière)', f1(med(rm)) + ' ms', 'Début ' + f1(debut) + ' ms, fin ' + f1(fin) + ' ms' + (nor ? '  ·  repère ' + P.age + ' ans : ' + f0(nor.bas) + ' à ' + f0(nor.haut) + ' ms' : '')],
       ['Oscillation avec la respiration', f1(med(am)) + ' bpm', 'Amplitude crête à crête (médiane)'],
       ['Synchronisation avec la respiration', f0(med(co)) + ' %', 'Part du signal calée sur le rythme respiratoire (médiane)'],
       ['Exercice respiratoire guidé', tExo > 0 ? dur(tExo) : 'non utilisé', tExo > 0 ? f0(100 * tExo / Math.max(1, dsec)) + ' % de la séance' : ''],
@@ -93,6 +93,55 @@
       y += 8.6;
     });
     y += 5;
+
+
+    // ---- phases avant / pendant / après l'exercice guidé
+    doc.setTextColor(...COUL.texte); doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text('Avant, pendant, après l\'exercice guidé', L, y); y += 3;
+    const SKIP = 60;   // le RMSSD est glissant sur 60 s : on écarte la minute qui suit chaque changement de phase
+    const stats = (pred) => { const hh = hist.filter(h => pred(h[0]));
+      return { n: hh.length, fc: moy(hh.map(h => h[2])), rm: med(hh.map(h => h[1])), am: med(hh.map(h => h[3])), co: med(hh.map(h => h[4] === null ? null : 100 * h[4])) }; };
+    const dansExo = t => exo.some(p => t >= p[0] + SKIP && t <= (p[1] === null ? Infinity : p[1]));
+    let phases = null;
+    if (exo.length) {
+      const d0 = exo[0][0], dernier = exo[exo.length - 1], fin = dernier[1];
+      const avant = d0 >= 45 ? { nom: 'Avant (respiration naturelle)', dur: d0, s: stats(t => t <= d0) } : null;
+      const pend = { nom: 'Pendant (respiration guidée)', dur: tExo, s: stats(dansExo) };
+      const apres = (fin !== null && dsec - fin >= 90) ? { nom: 'Après (respiration naturelle)', dur: dsec - fin, s: stats(t => t >= fin + SKIP) } : null;
+      phases = { avant, pend, apres, fin };
+    }
+    y += 3;
+    if (phases) {
+      const cols = [L + 2, L + 58, L + 80, L + 100, L + 123, L + 160];
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...COUL.gris);
+      ['Phase', 'Durée', 'FC (bpm)', 'RMSSD (ms)', 'Oscillation (bpm)', 'Synchro (%)'].forEach((t, i) => doc.text(t, cols[i], y));
+      y += 2;
+      [phases.avant, phases.pend, phases.apres].forEach((p, i) => {
+        y += 6.4; if (i % 2 === 0) { doc.setFillColor(246, 246, 242); doc.rect(L, y - 4.4, W, 6.4, 'F'); }
+        doc.setTextColor(...COUL.texte); doc.setFontSize(9.5);
+        if (!p) { const nom = i === 0 ? 'Avant : trop court (moins de 45 s)' : 'Après : non mesurée (moins de 90 s)'; doc.setFont('helvetica', 'italic'); doc.setTextColor(...COUL.gris); doc.text(nom, cols[0], y); return; }
+        doc.setFont('helvetica', 'normal'); doc.text(p.nom, cols[0], y);
+        doc.text(dur(p.dur), cols[1], y); doc.setFont('helvetica', 'bold');
+        doc.text(f0(p.s.fc), cols[2], y); doc.text(f1(p.s.rm), cols[3], y); doc.text(f1(p.s.am), cols[4], y); doc.text(f0(p.s.co), cols[5], y);
+      });
+      y += 7; doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+      let note;
+      if (phases.avant && phases.apres) {
+        const dfc = phases.apres.s.fc - phases.avant.s.fc, drm = phases.apres.s.rm - phases.avant.s.rm;
+        const sg = v => (v > 0 ? '+' : '') + f1(v).replace('-', '-');
+        note = 'Après moins avant, tous deux en respiration naturelle : FC ' + sg(dfc) + ' bpm, RMSSD ' + sg(drm) + ' ms. Seule cette comparaison renseigne sur un effet qui dure (un écart de quelques ms ou bpm peut aussi être du hasard).';
+        doc.setTextColor(...COUL.texte);
+      } else {
+        note = 'Phase « après » non mesurée : pour savoir si l\'effet persiste, terminez l\'exercice puis restez 3 à 5 minutes immobile, en respiration naturelle, avant de terminer la séance.';
+        doc.setTextColor(170, 70, 30);
+      }
+      const sp = doc.splitTextToSize(note, W); doc.text(sp, L, y); y += 4.6 * sp.length;
+      doc.setTextColor(...COUL.gris); doc.setFontSize(8.5);
+      const sp2 = doc.splitTextToSize('Pendant l\'exercice, le RMSSD est amplifié par la respiration lente elle-même : il ne reflète pas le tonus de repos. La première minute après chaque changement de phase est écartée du calcul.', W);
+      doc.text(sp2, L, y + 4); y += 4 + 4.2 * sp2.length + 6;
+    } else {
+      doc.setFont('helvetica', 'italic'); doc.setFontSize(9); doc.setTextColor(...COUL.gris);
+      doc.text('Pas d\'exercice guidé pendant cette séance : pas de comparaison avant / pendant / après.', L, y + 2); y += 11;
+    }
 
     // ---- bilan du bandeau
     doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...COUL.texte); doc.text('Bilan de la séance', L, y); y += 5;
