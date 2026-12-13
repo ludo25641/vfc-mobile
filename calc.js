@@ -99,6 +99,12 @@
       const med = bons.length ? median(bons) : median(rr);
       if (Math.abs(rr[i] - med) / med > seuil) mauvais[i] = true;
     }
+    for (let i = 1; i < n - 1; i++) {
+      const v = rr.slice(Math.max(0, i - demi), i + demi + 1);
+      const med = median(v);
+      if (Math.abs(rr[i] - (rr[i - 1] + rr[i + 1]) / 2) / med > 0.12 &&
+          Math.abs(rr[i - 1] - rr[i + 1]) / med < 0.06) mauvais[i] = true;
+    }
     if (mauvais.every(Boolean)) return null;
     const idx = [], val = [];
     for (let i = 0; i < n; i++) if (!mauvais[i]) { idx.push(i); val.push(rr[i]); }
