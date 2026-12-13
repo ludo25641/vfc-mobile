@@ -201,7 +201,7 @@
     doc.setFontSize(8); doc.setTextColor(...COUL.gris);
     const pied = (num) => { doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(...COUL.gris);
       doc.text('Repère de bien-être issu d\'une ceinture Polar H10, sans valeur de diagnostic ni avis médical. Les valeurs de référence d\'âge sont indicatives.', L, 289);
-      doc.text('Page ' + num + '/2', 195, 289, { align: 'right' }); };
+      doc.text('Page ' + num + '/3', 195, 289, { align: 'right' }); };
     pied(1);
     doc.addPage();
     doc.setFillColor(40, 130, 80); doc.rect(0, 0, 210, 14, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
@@ -213,7 +213,55 @@
     graphique(doc, gx, gy, gw, gh, 'Oscillation de la FC avec la respiration (bpm, crête à crête)', hist.map(h => [h[0], h[3]]), { coul: COUL.amp, ref: etat.ref_amp, exo, min: 0, legende: etat.ref_amp != null ? 'pointillés : référence' : '' }); gy += gh + gap;
     graphique(doc, gx, gy, gw, gh, 'Synchronisation avec le rythme respiratoire (%)', hist.map(h => [h[0], h[4] === null ? null : 100 * h[4]]), { coul: COUL.syn, seuil: 50, exo, min: 0, max: 100, legende: 'pointillés : seuil de 50 %' });
     pied(2);
+    // ---- page 3 : indicateurs détaillés par phase
+    doc.addPage();
+    doc.setFillColor(40, 130, 80); doc.rect(0, 0, 210, 14, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
+    doc.text('Indicateurs détaillés – ' + (P.nom || ''), L, 9);
+    const IND = root.VFC && root.VFC.indicateursSegment;
+    const segRR = (a, b) => { const r = []; for (let i = 0; i < etat.t.length; i++) if (etat.t[i] >= a && etat.t[i] <= b) r.push(etat.rr[i]); return r; };
+    const finExo = (phases && phases.fin !== null) ? phases.fin : null;
+    const colonnes = [];
+    if (phases) {
+      if (phases.avant) colonnes.push({ nom: 'Avant', guide: false, seg: segRR(0, exo[0][0]) });
+      colonnes.push({ nom: 'Pendant (guidé)', guide: true, seg: exo.flatMap(p => segRR(p[0] + SKIP, p[1] === null ? dsec + 10 : p[1])) });
+      if (phases.apres) colonnes.push({ nom: 'Après', guide: false, seg: segRR(finExo + SKIP, dsec + 10) });
+    } else colonnes.push({ nom: 'Séance entière', guide: false, seg: segRR(0, dsec + 10) });
+    colonnes.forEach(c => { c.r = IND ? IND(c.seg) : null; });
+    let ty = 26; const cx = [L + 2, L + 62], cw = (W - 62) / colonnes.length;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...COUL.gris); doc.text('Indicateur', cx[0], ty);
+    colonnes.forEach((c, i) => doc.text(c.nom, L + 62 + i * cw, ty));
+    const v1 = (r, k, f) => (r && r[k] !== null && r[k] !== undefined) ? f(r[k]) : '–';
+    const lignesI = [
+      ['Durée analysée', c => v1(c.r, 'duree', dur)],
+      ['FC moyenne (bpm)', c => v1(c.r, 'fc', f0)],
+      ['SDNN (ms)', c => v1(c.r, 'sdnn', f1)],
+      ['RMSSD (ms)', c => v1(c.r, 'rmssd', f1)],
+      ['pNN50 (%)', c => v1(c.r, 'pnn50', f1)],
+      ['Puissance LF 0,04–0,15 Hz (ms2)', c => v1(c.r, 'lf', f0)],
+      ['Puissance HF 0,15–0,40 Hz (ms2)', c => v1(c.r, 'hf', f0)],
+      ['LF/HF', c => c.guide ? 'non interprétable' : (c.r && c.r.pic !== null && c.r.pic < 9 ? v1(c.r, 'lf_hf', f1) + ' *' : v1(c.r, 'lf_hf', f1))],
+      ['Part de la puissance en LF (%)', c => v1(c.r, 'p_lf_pct', f0)],
+      ['Pic spectral (cycles/min)', c => v1(c.r, 'pic', f1)],
+      ['Battements corrigés (%)', c => v1(c.r, 'pct_corriges', f1)]
+    ];
+    lignesI.forEach(([nom, fn], i) => { ty += 7.4;
+      if (i % 2 === 0) { doc.setFillColor(246, 246, 242); doc.rect(L, ty - 4.9, W, 7.4, 'F'); }
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...COUL.texte); doc.text(nom, cx[0], ty);
+      doc.setFont('helvetica', 'bold'); colonnes.forEach((c, k) => doc.text(fn(c), L + 62 + k * cw, ty)); });
+    ty += 12;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...COUL.texte); doc.text('Comment lire ces indicateurs', L, ty); ty += 6;
+    doc.setFontSize(9);
+    [['SDNN', 'variabilité globale (écart-type des intervalles). Sur quelques minutes, elle reflète surtout l\'effet de la respiration et du rythme lent.'],
+     ['RMSSD et pNN50', 'variabilité rapide, d\'un battement à l\'autre : ce sont les repères du « frein » parasympathique. Le pNN50 est la part des écarts supérieurs à 50 ms ; il est souvent proche de 0 chez les personnes dont le RMSSD est bas.'],
+     ['LF et HF', 'puissance du signal dans deux bandes de fréquence. HF (0,15-0,40 Hz) correspond à la respiration normale. LF (0,04-0,15 Hz) mélange plusieurs influences.'],
+     ['LF/HF', 'parfois présenté comme un « équilibre sympathique / parasympathique » : cette lecture est contestée. Elle n\'a aucun sens quand la respiration est lente (moins de 9 cycles par minute, repéré par *) ou guidée : tout le signal tombe alors dans LF.'],
+     ['Fiabilité', 'les résultats fréquentiels demandent au moins 90 s de signal propre et sont plus stables au-delà de 2 minutes. Une part de battements corrigés supérieure à 5 % doit faire prendre les chiffres avec prudence. La première minute qui suit chaque changement de phase est écartée.']
+    ].forEach(([t, d]) => { doc.setFont('helvetica', 'bold'); doc.setTextColor(...COUL.texte); doc.text(t + ' : ', L, ty);
+      const dx = doc.getTextWidth(t + ' : '); doc.setFont('helvetica', 'normal'); const sp = doc.splitTextToSize(d, W - dx); doc.text(sp[0], L + dx, ty);
+      const reste = doc.splitTextToSize(sp.slice(1).join(' '), W); if (sp.length > 1) { doc.text(reste, L, ty + 4.4); ty += 4.4 * reste.length; } ty += 6.5; });
+    pied(3);
     return doc;
+
   }
 
   root.VFCRapport = { creerRapport };

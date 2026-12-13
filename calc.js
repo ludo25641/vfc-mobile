@@ -112,6 +112,45 @@
     return { rr: out, pct: 100 * mauvais.filter(Boolean).length / n };
   }
 
+
+  // ------------------------------------------------------------------ indicateurs détaillés d'un segment (rapport)
+  // rr : intervalles bruts (ms). Renvoie temps domaine (moyenne, SDNN, RMSSD, pNN50) et fréquences (LF, HF, LF/HF, pic).
+  function indicateursSegment(rrBrut, fs = 4.0) {
+    const n0 = rrBrut.length;
+    if (n0 < 20) return null;
+    const c = corrigerArtefacts(rrBrut);
+    if (!c) return null;
+    const rr = c.rr, n = rr.length;
+    const moy = mean(rr);
+    const sdnn = Math.sqrt(sum(rr.map(v => (v - moy) * (v - moy))) / (n - 1));
+    const d = []; for (let i = 1; i < n; i++) d.push(rr[i] - rr[i - 1]);
+    const rmssd = Math.sqrt(mean(d.map(v => v * v)));
+    const pnn50 = 100 * d.filter(v => Math.abs(v) > 50).length / d.length;
+    const out = { n: n0, pct_corriges: c.pct, duree: sum(rr) / 1000, fc: 60000 / moy, nn: moy, sdnn, rmssd, pnn50,
+                  lf: null, hf: null, lf_hf: null, pic: null, p_lf_pct: null };
+    // spectre (RR en ms interpolés à 4 Hz, tendance retirée, fenêtre de Hann)
+    if (out.duree >= 90) {
+      const t = new Array(n); let cum = 0;
+      for (let i = 0; i < n; i++) { cum += rr[i]; t[i] = cum / 1000; }
+      const t0 = t[0]; for (let i = 0; i < n; i++) t[i] -= t0;
+      const tt = []; for (let k = 0; k / fs < t[n - 1]; k++) tt.push(k / fs);
+      let x = splineCubique(t, rr)(tt); x = retirerTendance2(tt, x);
+      const N = x.length; let sw2 = 0; const w = new Array(N);
+      for (let i = 0; i < N; i++) { w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N); sw2 += w[i] * w[i]; }
+      const df = fs / N; let lf = 0, hf = 0, tot = 0, pk = 0, pf = 0;
+      for (let k = 1; k <= Math.floor(N / 2); k++) {
+        const f = k * df; if (f < 0.04 || f > 0.40) continue;
+        let re = 0, im = 0;
+        for (let i = 0; i < N; i++) { const a = -2 * Math.PI * k * i / N, v = x[i] * w[i]; re += v * Math.cos(a); im += v * Math.sin(a); }
+        const dens = (re * re + im * im) / (fs * sw2) * ((k === N / 2) ? 1 : 2);
+        tot += dens * df; if (f < 0.15) lf += dens * df; else hf += dens * df;
+        if (dens > pk) { pk = dens; pf = f; }
+      }
+      out.lf = lf; out.hf = hf; out.lf_hf = hf > 0 ? lf / hf : null; out.pic = pf * 60; out.p_lf_pct = tot > 0 ? 100 * lf / tot : null;
+    }
+    return out;
+  }
+
   // ------------------------------------------------------------------ oscillation liée à la respiration
   function analyseOscillation(seg, fs = 4.0) {
     const n = seg.length;
@@ -579,6 +618,6 @@
     'pct_temps_apaisement_net;pct_temps_apaisement_net_ou_probable;nb_recuperations;derniere_recup_mode;derniere_recup_fc_pic;' +
     'derniere_recup_perte20bpm_s;derniere_recup_retour_fc_s;derniere_recup_retour_rmssd_s;reference_fiable';
 
-  const API = { Etat, corrigerArtefacts, analyseOscillation, splineCubique, normeRmssd, lirePaquetFC, exporterSeance, ENTETE_SEANCES };
+  const API = { Etat, corrigerArtefacts, indicateursSegment, analyseOscillation, splineCubique, normeRmssd, lirePaquetFC, exporterSeance, ENTETE_SEANCES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.VFC = API;
 })(typeof self !== 'undefined' ? self : this);
