@@ -115,6 +115,55 @@
 
   // ------------------------------------------------------------------ indicateurs détaillés d'un segment (rapport)
   // rr : intervalles bruts (ms). Renvoie temps domaine (moyenne, SDNN, RMSSD, pNN50) et fréquences (LF, HF, LF/HF, pic).
+  // Détendance « smoothness priors » (Tarvainen 2002), comme Kubios : tendance z = (I + lambda^2 D2'D2)^-1 x.
+  // Système pentadiagonal symétrique défini positif : Cholesky en bande (largeur 2).
+  function tendanceSmoothn(x, lambda) {
+    const n = x.length; if (n < 5) return x.slice();
+    const l2 = lambda * lambda;
+    const a0 = new Array(n).fill(1), a1 = new Array(n).fill(0), a2 = new Array(n).fill(0);   // diag, sous-diag 1, sous-diag 2
+    for (let r = 0; r < n - 2; r++) {                      // ligne r de D2 : [1,-2,1] aux colonnes r, r+1, r+2
+      a0[r] += l2; a0[r + 1] += 4 * l2; a0[r + 2] += l2;
+      a1[r + 1] += -2 * l2; a1[r + 2] += -2 * l2;          // couples (r,r+1) et (r+1,r+2) -> stockés sur la ligne la plus basse
+      a2[r + 2] += l2;                                     // couple (r,r+2)
+    }
+    const d = new Array(n), l1 = new Array(n).fill(0), l2b = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) {
+      if (i >= 2) { l2b[i] = a2[i] / d[i - 2]; }
+      if (i >= 1) {
+        let v = a1[i]; if (i >= 2) v -= l2b[i] * l1[i - 1] * d[i - 2]; l1[i] = v / d[i - 1];
+      }
+      let dd = a0[i]; if (i >= 1) dd -= l1[i] * l1[i] * d[i - 1]; if (i >= 2) dd -= l2b[i] * l2b[i] * d[i - 2];
+      d[i] = dd;
+    }
+    const y = new Array(n);
+    for (let i = 0; i < n; i++) { let v = x[i]; if (i >= 1) v -= l1[i] * y[i - 1]; if (i >= 2) v -= l2b[i] * y[i - 2]; y[i] = v; }
+    const z = new Array(n);
+    for (let i = n - 1; i >= 0; i--) { let v = y[i] / d[i]; if (i + 1 < n) v -= l1[i + 1] * z[i + 1]; if (i + 2 < n) v -= l2b[i + 2] * z[i + 2]; z[i] = v; }
+    return z;
+  }
+
+  // Densité spectrale (fenêtre de Hann) dans 0,04-0,40 Hz ; Welch (fenêtres de 300 s, recouvrement 50 %) au-delà de 360 s, comme Kubios.
+  function bandesSpectre(x, fs) {
+    const NW = Math.round(300 * fs), N = x.length;
+    let fen;
+    if (N > 1.2 * NW) { fen = []; for (let a = 0; a + NW <= N; a += NW / 2) fen.push(x.slice(a, a + NW)); } else fen = [x];
+    let lf = 0, hf = 0, tot = 0;
+    for (const seg0 of fen) {
+      const M = seg0.length, m = mean(seg0), seg = seg0.map(v => v - m);
+      let sw2 = 0; const w = new Array(M);
+      for (let i = 0; i < M; i++) { w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / M); sw2 += w[i] * w[i]; }
+      const df = fs / M;
+      for (let k = 1; k <= Math.floor(M / 2); k++) {
+        const f = k * df; if (f < 0.04 || f > 0.40) continue;
+        let re = 0, im = 0;
+        for (let i = 0; i < M; i++) { const a = -2 * Math.PI * k * i / M, v = seg[i] * w[i]; re += v * Math.cos(a); im += v * Math.sin(a); }
+        const dens = (re * re + im * im) / (fs * sw2) * ((k === M / 2) ? 1 : 2) * df / fen.length;
+        tot += dens; if (f < 0.15) lf += dens; else hf += dens;
+      }
+    }
+    return { lf, hf, tot };
+  }
+
   function indicateursSegment(rrBrut, fs = 4.0, seuil = 0.20) {
     const n0 = rrBrut.length;
     if (n0 < 20) return null;
@@ -127,26 +176,40 @@
     const rmssd = Math.sqrt(mean(d.map(v => v * v)));
     const pnn50 = 100 * d.filter(v => Math.abs(v) > 50).length / d.length;
     const out = { n: n0, pct_corriges: c.pct, duree: sum(rr) / 1000, fc: 60000 / moy, nn: moy, sdnn, rmssd, pnn50,
-                  lf: null, hf: null, lf_hf: null, pic: null, p_lf_pct: null };
-    // spectre (RR en ms interpolés à 4 Hz, tendance retirée, fenêtre de Hann)
-    if (out.duree >= 90) {
+                  lf: null, hf: null, lf_hf: null, pic: null, p_lf_pct: null,
+                  sdnn_d: null, lf_d: null, hf_d: null, lf_hf_d: null, p_lf_pct_d: null };
+    if (out.duree >= 60) {
       const t = new Array(n); let cum = 0;
       for (let i = 0; i < n; i++) { cum += rr[i]; t[i] = cum / 1000; }
       const t0 = t[0]; for (let i = 0; i < n; i++) t[i] -= t0;
       const tt = []; for (let k = 0; k / fs < t[n - 1]; k++) tt.push(k / fs);
-      let x = splineCubique(t, rr)(tt); x = retirerTendance2(tt, x);
-      const N = x.length; let sw2 = 0; const w = new Array(N);
-      for (let i = 0; i < N; i++) { w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N); sw2 += w[i] * w[i]; }
-      const df = fs / N; let lf = 0, hf = 0, tot = 0, pk = 0, pf = 0;
-      for (let k = 1; k <= Math.floor(N / 2); k++) {
-        const f = k * df; if (f < 0.04 || f > 0.40) continue;
-        let re = 0, im = 0;
-        for (let i = 0; i < N; i++) { const a = -2 * Math.PI * k * i / N, v = x[i] * w[i]; re += v * Math.cos(a); im += v * Math.sin(a); }
-        const dens = (re * re + im * im) / (fs * sw2) * ((k === N / 2) ? 1 : 2);
-        tot += dens * df; if (f < 0.15) lf += dens * df; else hf += dens * df;
-        if (dens > pk) { pk = dens; pf = f; }
+      const xb = splineCubique(t, rr)(tt);
+      // --- version « détendue » (smoothness priors, lambda 500 à 4 Hz) : définition de Kubios pour SDNN et spectre
+      const tend = tendanceSmoothn(xb, 500), xdd = xb.map((v, i) => v - tend[i]);
+      const aux = new Array(n);
+      for (let i = 0; i < n; i++) {                        // valeur détendue aux instants des battements (interp. linéaire)
+        const u = Math.min(t[i] * fs, xdd.length - 1), k = Math.floor(u), fr = u - k;
+        aux[i] = k + 1 < xdd.length ? xdd[k] * (1 - fr) + xdd[k + 1] * fr : xdd[k];
       }
-      out.lf = lf; out.hf = hf; out.lf_hf = hf > 0 ? lf / hf : null; out.pic = pf * 60; out.p_lf_pct = tot > 0 ? 100 * lf / tot : null;
+      const ma = mean(aux); out.sdnn_d = Math.sqrt(sum(aux.map(v => (v - ma) * (v - ma))) / (n - 1));
+      if (out.duree >= 90) {
+        const sb = bandesSpectre(xdd, fs);
+        out.lf_d = sb.lf; out.hf_d = sb.hf; out.lf_hf_d = sb.hf > 0 ? sb.lf / sb.hf : null; out.p_lf_pct_d = sb.tot > 0 ? 100 * sb.lf / sb.tot : null;
+        // --- version « brute » (tendance quadratique retirée) : conservée pour la continuité de l'historique et du test de résonance
+        let x = retirerTendance2(tt, xb);
+        const N = x.length; let sw2 = 0; const w = new Array(N);
+        for (let i = 0; i < N; i++) { w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N); sw2 += w[i] * w[i]; }
+        const df = fs / N; let lf = 0, hf = 0, tot = 0, pk = 0, pf = 0;
+        for (let k = 1; k <= Math.floor(N / 2); k++) {
+          const f = k * df; if (f < 0.04 || f > 0.40) continue;
+          let re = 0, im = 0;
+          for (let i = 0; i < N; i++) { const a = -2 * Math.PI * k * i / N, v = x[i] * w[i]; re += v * Math.cos(a); im += v * Math.sin(a); }
+          const dens = (re * re + im * im) / (fs * sw2) * ((k === N / 2) ? 1 : 2);
+          tot += dens * df; if (f < 0.15) lf += dens * df; else hf += dens * df;
+          if (dens > pk) { pk = dens; pf = f; }
+        }
+        out.lf = lf; out.hf = hf; out.lf_hf = hf > 0 ? lf / hf : null; out.pic = pf * 60; out.p_lf_pct = tot > 0 ? 100 * lf / tot : null;
+      }
     }
     return out;
   }

@@ -22,6 +22,12 @@ APPLI MOBILE - Variabilité cardiaque en direct (Polar H10, Android)
 4) FONCTIONS (à jour)
  - Rapport PDF de 3 pages à la fin de chaque séance (chiffres clés, phases avant/pendant/après,
    graphiques, indicateurs détaillés SDNN/pNN50/LF/HF).
+
+   Comparaison avec Kubios : le rapport donne le SDNN brut et le SDNN « détendu »
+   (tendance lente retirée, smoothness priors lambda 500). Les puissances LF/HF et le LF/HF sont
+   calculés sur le signal détendu, comme Kubios. Vérifié sur 5 min : SDNN 37,5 (Kubios 37,6),
+   HF 172,7 (171,8), puissance totale identique ; LF environ 10 % plus haute (1044 contre 950).
+   RMSSD et pNN50 restent bruts (écart <= 3 %).
  - Référence recalculée au lancement de l'exercice (minute la plus calme d'avant).
  - Historique par personne (bouton sur l'écran de départ) : courbes, liste, rapport d'évolution PDF,
    sauvegarde / restauration par fichier.

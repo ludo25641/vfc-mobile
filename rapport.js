@@ -235,13 +235,14 @@
     const lignesI = [
       ['Durée analysée', c => v1(c.r, 'duree', dur)],
       ['FC moyenne (bpm)', c => v1(c.r, 'fc', f0)],
-      ['SDNN (ms)', c => v1(c.r, 'sdnn', f1)],
+      ['SDNN brut (ms)', c => v1(c.r, 'sdnn', f1)],
+      ['SDNN détendu, comme Kubios (ms)', c => v1(c.r, 'sdnn_d', f1)],
       ['RMSSD (ms)', c => v1(c.r, 'rmssd', f1)],
       ['pNN50 (%)', c => v1(c.r, 'pnn50', f1)],
-      ['Puissance LF 0,04–0,15 Hz (ms2)', c => v1(c.r, 'lf', f0)],
-      ['Puissance HF 0,15–0,40 Hz (ms2)', c => v1(c.r, 'hf', f0)],
-      ['LF/HF', c => c.guide ? 'non interprétable' : (c.r && c.r.pic !== null && c.r.pic < 9 ? v1(c.r, 'lf_hf', f1) + ' *' : v1(c.r, 'lf_hf', f1))],
-      ['Part de la puissance en LF (%)', c => v1(c.r, 'p_lf_pct', f0)],
+      ['Puissance LF 0,04–0,15 Hz (ms2)', c => v1(c.r, 'lf_d', f0)],
+      ['Puissance HF 0,15–0,40 Hz (ms2)', c => v1(c.r, 'hf_d', f0)],
+      ['LF/HF', c => c.guide ? 'non interprétable' : (c.r && c.r.pic !== null && c.r.pic < 9 ? v1(c.r, 'lf_hf_d', f1) + ' *' : v1(c.r, 'lf_hf_d', f1))],
+      ['Part de la puissance en LF (%)', c => v1(c.r, 'p_lf_pct_d', f0)],
       ['Pic spectral (cycles/min)', c => v1(c.r, 'pic', f1)],
       ['Battements corrigés (%)', c => v1(c.r, 'pct_corriges', f1)]
     ];
@@ -252,9 +253,9 @@
     ty += 12;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...COUL.texte); doc.text('Comment lire ces indicateurs', L, ty); ty += 6;
     doc.setFontSize(9);
-    [['SDNN', 'variabilité globale (écart-type des intervalles). Sur quelques minutes, elle reflète surtout l\'effet de la respiration et du rythme lent.'],
+    [['SDNN', 'variabilité globale (écart-type des intervalles). Deux valeurs : brut, qui inclut les dérives lentes du rythme, et détendu, où la tendance lente est retirée (smoothness priors, lambda 500) comme dans Kubios HRV. Seul le détendu est comparable à Kubios.'],
      ['RMSSD et pNN50', 'variabilité rapide, d\'un battement à l\'autre : ce sont les repères du « frein » parasympathique. Le pNN50 est la part des écarts supérieurs à 50 ms ; il est souvent proche de 0 chez les personnes dont le RMSSD est bas.'],
-     ['LF et HF', 'puissance du signal dans deux bandes de fréquence. HF (0,15-0,40 Hz) correspond à la respiration normale. LF (0,04-0,15 Hz) mélange plusieurs influences.'],
+     ['LF et HF', 'puissance du signal détendu dans deux bandes de fréquence (spectre de Welch par fenêtres de 300 s au-delà de 6 min). HF (0,15-0,40 Hz) correspond à la respiration normale. LF (0,04-0,15 Hz) mélange plusieurs influences. Écart de l\'ordre de 10 % sur LF avec Kubios, HF concordant.'],
      ['LF/HF', 'parfois présenté comme un « équilibre sympathique / parasympathique » : cette lecture est contestée. Elle n\'a aucun sens quand la respiration est lente (moins de 9 cycles par minute, repéré par *) ou guidée : tout le signal tombe alors dans LF.'],
      ['Fiabilité', 'les résultats fréquentiels demandent au moins 90 s de signal propre et sont plus stables au-delà de 2 minutes. Une part de battements corrigés supérieure à 5 % doit faire prendre les chiffres avec prudence. La première minute qui suit chaque changement de phase est écartée.']
     ].forEach(([t, d]) => { doc.setFont('helvetica', 'bold'); doc.setTextColor(...COUL.texte); doc.text(t + ' : ', L, ty);
