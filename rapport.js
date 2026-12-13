@@ -178,7 +178,7 @@
       doc.setTextColor(...COUL.texte); doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text('Récupération après effort', L, y + 2); y += 8;
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
       rcs.forEach((r, i) => { if (!r) return;
-        const t = (rcs.length > 1 ? (i + 1) + '. ' : '') + 'Pic ' + f0(r.fc_pic) + ' bpm · −20 bpm en ' + dur(r.t20) + ' · retour à la FC de référence : ' + dur(r.t_ref) + ' · retour du RMSSD : ' + dur(r.t_rm) + ' (respiration ' + r.mode + ')';
+        const t = (rcs.length > 1 ? (i + 1) + '. ' : '') + 'Pic ' + f0(r.fc_pic) + ' bpm · -20 bpm en ' + dur(r.t20) + ' · retour à la FC de référence : ' + dur(r.t_ref) + ' · retour du RMSSD : ' + dur(r.t_rm) + ' (respiration ' + r.mode + ')';
         const sp = doc.splitTextToSize(t, W); doc.text(sp, L, y); y += 4.6 * sp.length + 1; });
       y += 2;
     }
@@ -264,5 +264,83 @@
 
   }
 
-  root.VFCRapport = { creerRapport };
+
+  // ===== Résumé compact d'une séance (pour l'historique) =====
+  function resumeSeance(etat, date, type, extra) {
+    const hist = etat.hist, P = etat.profil || {};
+    const dsec = hist.length ? hist[hist.length - 1][0] : 0, SKIP = 60;
+    const exo = (etat.exo_periodes || []).map(p => [p[0], p[1]]);
+    const tExo = exo.reduce((s, p) => s + ((p[1] === null ? dsec : p[1]) - p[0]), 0);
+    const IND = root.VFC && root.VFC.indicateursSegment;
+    const segRR = (a, b) => { const r = []; for (let i = 0; i < etat.t.length; i++) if (etat.t[i] >= a && etat.t[i] <= b) r.push(etat.rr[i]); return r; };
+    const sig = (a, b, dur) => { const r = IND ? IND(segRR(a, b)) : null; if (!r) return null;
+      const hh = hist.filter(h => h[0] >= a && h[0] <= b);
+      return { dur: Math.round(dur), fc: r.fc, rm: r.rmssd, sdnn: r.sdnn, pnn50: r.pnn50, lf: r.lf, hf: r.hf, lfhf: r.lf_hf, pic: r.pic, corr: r.pct_corriges,
+               am: med(hh.map(h => h[3])), co: med(hh.map(h => h[4] === null ? null : 100 * h[4])) }; };
+    const out = { v: 1, type: type || 'seance', nom: P.nom, age: P.age, sexe: P.sexe, date: date.toISOString(), duree: Math.round(dsec), exo: Math.round(tExo),
+                  ref: etat.ref, refHr: etat.ref_hr, refFiable: etat.ref_fiable !== false, entiere: sig(0, dsec + 10, dsec), avant: null, pendant: null, apres: null };
+    if (exo.length) {
+      const d0 = exo[0][0], fin = exo[exo.length - 1][1];
+      if (d0 >= 45) out.avant = sig(0, d0, d0);
+      if (fin !== null && dsec - fin >= 90) out.apres = sig(fin + SKIP, dsec + 10, dsec - fin);
+    }
+    if (extra) Object.assign(out, extra);
+    return out;
+  }
+
+  // ===== Rapport d'évolution d'une personne (liste de résumés) =====
+  function creerRapportEvolution(nom, sessions, jsPDFClasse) {
+    const JS = jsPDFClasse || (root.jspdf && root.jspdf.jsPDF);
+    const doc = new JS({ unit: 'mm', format: 'a4' });
+    const L = 15, W = 180, S = sessions.slice().sort((a, b) => a.date < b.date ? -1 : 1);
+    const jj = d => { const x = new Date(d); return String(x.getDate()).padStart(2, '0') + '/' + String(x.getMonth() + 1).padStart(2, '0'); };
+    const repos = s => s.avant ? { m: s.avant, c: false } : (s.entiere ? { m: s.entiere, c: true } : null);
+    doc.setFillColor(40, 130, 80); doc.rect(0, 0, 210, 24, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(17);
+    doc.text('Évolution – ' + nom, L, 12); doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+    const age = S.length ? S[S.length - 1].age : '';
+    doc.text((age ? age + ' ans  ·  ' : '') + S.length + ' séance' + (S.length > 1 ? 's' : '') + '  ·  du ' + (S.length ? jj(S[0].date) + '/' + new Date(S[0].date).getFullYear() : '') + ' au ' + (S.length ? jj(S[S.length - 1].date) + '/' + new Date(S[S.length - 1].date).getFullYear() : ''), L, 19);
+    let y = 34;
+    // tableau
+    doc.setTextColor(...COUL.gris); doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
+    const cx = [L + 2, L + 22, L + 46, L + 70, L + 94, L + 120, L + 148];
+    ['Date', 'Type', 'Durée', 'FC repos', 'RMSSD repos', 'Après - avant', 'Qualité'].forEach((t, i) => doc.text(t, cx[i], y));
+    S.slice(-14).forEach((s, i) => { y += 6.2; if (i % 2 === 0) { doc.setFillColor(246, 246, 242); doc.rect(L, y - 4.3, W, 6.2, 'F'); }
+      const r = repos(s); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...COUL.texte);
+      doc.text(jj(s.date), cx[0], y); doc.text(s.type === 'resonance' ? 'Résonance' : 'Séance', cx[1], y); doc.text(Math.round(s.duree / 60) + ' min', cx[2], y);
+      doc.text(r ? f0(r.m.fc) + ' bpm' : '–', cx[3], y); doc.text(r ? f1(r.m.rm) + ' ms' + (r.c ? ' *' : '') : '–', cx[4], y);
+      doc.text(s.avant && s.apres ? ((s.apres.rm - s.avant.rm > 0 ? '+' : '') + f1(s.apres.rm - s.avant.rm) + ' ms') : '–', cx[5], y);
+      const corr = r ? r.m.corr : null; doc.text(corr === null || corr === undefined ? '–' : f1(corr) + ' % corr.', cx[6], y); });
+    y += 5; doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(...COUL.gris);
+    doc.text('* séance sans phase « avant » : valeurs de la séance entière, moins comparables. Les 14 dernières séances sont listées.', L, y);
+    // graphiques d'évolution
+    const gx = L + 6, gw = W - 6, gh = 40;
+    const evo = (titre, valeur, yy, coul, o) => {
+      const pts = S.map((s, i) => ({ i, v: valeur(s), c: (repos(s) || {}).c })).filter(p => p.v !== null && p.v !== undefined && !Number.isNaN(p.v));
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...COUL.texte); doc.text(titre, gx, yy - 2.5);
+      doc.setDrawColor(...COUL.grille); doc.setLineWidth(0.2); doc.rect(gx, yy, gw, gh);
+      if (pts.length < 1) { doc.setFont('helvetica', 'italic'); doc.setFontSize(9); doc.setTextColor(...COUL.gris); doc.text('Pas encore de donnée', gx + 3, yy + gh / 2); return; }
+      let vals = pts.map(p => p.v); if (o && o.zero) vals.push(0);
+      let lo = Math.min(...vals), hi = Math.max(...vals); if (hi - lo < 1) { hi += 1; lo -= 1; } const pad = (hi - lo) * 0.15; lo -= pad; hi += pad;
+      const n = Math.max(1, S.length - 1), X = i => S.length === 1 ? gx + gw / 2 : gx + 4 + (gw - 8) * i / n, Y = v => yy + gh - (v - lo) / (hi - lo) * gh;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...COUL.gris);
+      const brut = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log10(brut))), r = brut / mag, pas = (r <= 1 ? 1 : r <= 2 ? 2 : r <= 5 ? 5 : 10) * mag;
+      for (let v = Math.ceil(lo / pas) * pas; v <= hi; v += pas) { doc.setDrawColor(...COUL.grille); doc.line(gx, Y(v), gx + gw, Y(v)); doc.text(f0(v), gx - 1.5, Y(v) + 1, { align: 'right' }); }
+      if (o && o.zero && lo < 0 && hi > 0) { doc.setDrawColor(...COUL.ref); doc.setLineDashPattern([1.2, 1.2], 0); doc.line(gx, Y(0), gx + gw, Y(0)); doc.setLineDashPattern([], 0); }
+      doc.setDrawColor(...coul); doc.setLineWidth(0.5);
+      for (let k = 1; k < pts.length; k++) doc.line(X(pts[k - 1].i), Y(pts[k - 1].v), X(pts[k].i), Y(pts[k].v));
+      pts.forEach(p => { doc.setFillColor(...coul); doc.setLineWidth(0.4); if (p.c) { doc.setFillColor(255, 255, 255); doc.circle(X(p.i), Y(p.v), 1.2, 'FD'); } else doc.circle(X(p.i), Y(p.v), 1.2, 'F'); });
+      doc.setTextColor(...COUL.gris); doc.setFontSize(7);
+      S.forEach((s, i) => { if (S.length <= 10 || i % Math.ceil(S.length / 10) === 0) doc.text(jj(s.date), X(i), yy + gh + 3.5, { align: 'center' }); });
+      doc.setLineWidth(0.2);
+    };
+    let gy = y + 14;
+    evo('RMSSD au repos (ms) – phase « avant » en respiration naturelle', s => (repos(s) ? repos(s).m.rm : null), gy, COUL.rm); gy += gh + 14;
+    evo('Fréquence cardiaque au repos (bpm)', s => (repos(s) ? repos(s).m.fc : null), gy, COUL.fc); gy += gh + 14;
+    evo('Écart de RMSSD, après moins avant l\'exercice (ms) : effet qui dure', s => (s.avant && s.apres ? s.apres.rm - s.avant.rm : null), gy, COUL.syn, { zero: true });
+    doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(...COUL.gris);
+    doc.text(doc.splitTextToSize('Repère de bien-être issu d\'une ceinture Polar H10, sans valeur de diagnostic. Comparez des séances faites dans les mêmes conditions (heure, position, repos préalable).', W), L, 286);
+    return doc;
+  }
+
+  root.VFCRapport = { creerRapport, resumeSeance, creerRapportEvolution };
 })(typeof window !== 'undefined' ? window : globalThis);

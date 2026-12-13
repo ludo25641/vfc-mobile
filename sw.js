@@ -1,5 +1,5 @@
 /* Mise en cache pour que la page fonctionne sans réseau après le premier chargement. */
-const VERSION = 'vfc-direct-v4';
+const VERSION = 'vfc-direct-v5';
 const FICHIERS = ['./', './index.html', './calc.js', './rapport.js', './jspdf.min.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FICHIERS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

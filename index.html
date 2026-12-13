@@ -84,10 +84,22 @@
   <label class="opt" style="display:flex;align-items:center;gap:8px;padding:10px 0 0;color:inherit"><input type="checkbox" id="chkDemo"> Mode démonstration (sans ceinture)</label>
   <div id="pErr"></div>
   <button id="btnCommencer" class="gros">Connecter la ceinture et commencer</button>
+  <button id="btnHisto" style="width:100%;margin-top:10px">📈 Historique par personne</button>
   <p class="note">Humidifiez les électrodes de la ceinture et portez-la avant de commencer. Une fenêtre Android va vous demander
   de choisir la ceinture (« Polar H10 »). Ces informations restent sur ce téléphone. Aucun repère d'âge n'est affiché en dessous de 25 ans.
   Gardez l'écran allumé et cette page au premier plan pendant la séance. <b>Protocole conseillé :</b> 3 min calme, 8 min d'exercice guidé, puis 3 à 5 min de respiration naturelle, toujours immobile.</p>
   <div id="reprise" class="note" style="display:none"></div>
+</div></div>
+<div id="histo" class="voile"><div class="boite" style="max-width:560px">
+  <h2>Historique</h2>
+  <div id="hPers"></div>
+  <div id="hDetail"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+    <button id="hExport">⬇ Sauvegarder l'historique</button>
+    <button id="hImport">⬆ Restaurer une sauvegarde</button><input type="file" id="hFile" accept=".json,application/json" style="display:none">
+  </div>
+  <p class="note">L'historique est gardé dans ce téléphone (navigateur). Si vous effacez les données du navigateur ou changez de téléphone, il est perdu : faites une sauvegarde de temps en temps.</p>
+  <button id="hFermer" class="gros" style="margin-top:8px">Fermer</button>
 </div></div>
 <div id="fin" class="voile"><div class="boite">
   <h2>Séance enregistrée</h2>
@@ -467,6 +479,68 @@ function telecharger(nom,texte,type){
   const blob=new Blob([texte],{type:(type||'text/csv')+';charset=utf-8'}), a=document.createElement('a');
   a.href=URL.createObjectURL(blob); a.download=nom; a.className='lien'; a.textContent='⬇ '+nom; return a;
 }
+/* ---------- historique ---------- */
+function histLire(){ try{ return JSON.parse(localStorage.getItem('vfc_historique')||'[]'); }catch(e){ return []; } }
+function histEcrire(h){ try{ localStorage.setItem('vfc_historique',JSON.stringify(h)); return true; }catch(e){ return false; } }
+function histRepos(s){ return s.avant?{m:s.avant,c:false}:(s.entiere?{m:s.entiere,c:true}:null); }
+function histPartagerPdf(blob,nom){
+  const pf=new File([blob],nom,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[pf]})){ navigator.share({files:[pf],title:nom}).catch(()=>{}); return; }
+  const u=URL.createObjectURL(blob), a=document.createElement('a'); a.href=u; a.download=nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000);
+}
+function histTrace(cv,pts,coul,titre){
+  const dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; cv.width=W*dpr; cv.height=H*dpr;
+  const c=cv.getContext('2d'); c.scale(dpr,dpr); c.clearRect(0,0,W,H);
+  c.fillStyle='#374151'; c.font='bold 13px system-ui'; c.fillText(titre,4,14);
+  const v=pts.filter(p=>p.v!=null&&!isNaN(p.v)); if(!v.length){ c.fillStyle='#6b7280'; c.font='12px system-ui'; c.fillText('Pas encore de donnée',8,H/2+10); return; }
+  let lo=Math.min(...v.map(p=>p.v)), hi=Math.max(...v.map(p=>p.v)); if(hi-lo<1){hi+=1;lo-=1;} const pad=(hi-lo)*0.2; lo-=pad; hi+=pad;
+  const g={l:34,r:18,t:24,b:20}, X=i=>pts.length===1?g.l+(W-g.l-g.r)/2:g.l+(W-g.l-g.r)*i/(pts.length-1), Y=y=>H-g.b-(y-lo)/(hi-lo)*(H-g.t-g.b);
+  c.strokeStyle='#e5e7eb'; c.fillStyle='#6b7280'; c.font='10px system-ui'; c.lineWidth=1;
+  for(let k=0;k<=3;k++){ const y=lo+(hi-lo)*k/3; c.beginPath(); c.moveTo(g.l,Y(y)); c.lineTo(W-g.r,Y(y)); c.stroke(); c.fillText(Math.round(y),2,Y(y)+3); }
+  c.strokeStyle=coul; c.lineWidth=2; c.beginPath(); let d=false;
+  pts.forEach((p,i)=>{ if(p.v==null||isNaN(p.v)) return; if(!d){c.moveTo(X(i),Y(p.v)); d=true;} else c.lineTo(X(i),Y(p.v)); }); c.stroke();
+  pts.forEach((p,i)=>{ if(p.v==null||isNaN(p.v)) return; c.beginPath(); c.arc(X(i),Y(p.v),4,0,7); c.fillStyle=p.c?'#fff':coul; c.fill(); c.lineWidth=2; c.stroke(); });
+  c.fillStyle='#6b7280'; c.textAlign='center'; pts.forEach((p,i)=>{ if(pts.length<=7||i%Math.ceil(pts.length/7)===0) c.fillText(p.lab,X(i),H-4); }); c.textAlign='left';
+}
+function histAfficher(nom){
+  const h=histLire().filter(s=>s.nom===nom).sort((a,b)=>a.date<b.date?-1:1), z=$('hDetail'); z.innerHTML='';
+  const jj=d=>{const x=new Date(d); return String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0');};
+  const t=document.createElement('h3'); t.textContent=nom+' · '+h.length+' séance'+(h.length>1?'s':''); t.style.margin='14px 0 6px'; z.appendChild(t);
+  [['RMSSD au repos (ms)','#2e7d4f',s=>{const r=histRepos(s);return r?r.m.rm:null;}],['FC au repos (bpm)','#be3c1e',s=>{const r=histRepos(s);return r?r.m.fc:null;}],
+   ['Écart RMSSD après moins avant (ms)','#1e6eb4',s=>s.avant&&s.apres?s.apres.rm-s.avant.rm:null]].forEach(([titre,coul,f])=>{
+    const cv=document.createElement('canvas'); cv.style.cssText='width:100%;height:130px;display:block;margin:4px 0'; z.appendChild(cv);
+    requestAnimationFrame(()=>histTrace(cv,h.map(s=>({v:f(s),c:(histRepos(s)||{}).c,lab:jj(s.date)})),coul,titre)); });
+  const n=document.createElement('p'); n.className='note'; n.style.marginTop='2px'; n.textContent='Points creux : séance sans phase « avant » (valeur de la séance entière, moins comparable).'; z.appendChild(n);
+  const tb=document.createElement('div'); tb.style.cssText='font-size:13px;margin-top:8px'; z.appendChild(tb);
+  h.slice().reverse().forEach(s=>{ const r=histRepos(s), row=document.createElement('div'); row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-top:1px solid #e5e7eb';
+    const d=s.avant&&s.apres?((s.apres.rm-s.avant.rm>0?'+':'')+(s.apres.rm-s.avant.rm).toFixed(1)+' ms'):'–';
+    row.innerHTML='<span>'+jj(s.date)+' · '+Math.round(s.duree/60)+' min'+(s.type==='resonance'?' · résonance':'')+'<br><small>repos '+(r?Math.round(r.m.fc)+' bpm, '+r.m.rm.toFixed(1)+' ms'+(r.c?' *':''):'–')+' · après-avant '+d+'</small></span>';
+    const x=document.createElement('button'); x.textContent='Supprimer'; x.style.padding='6px 10px';
+    x.onclick=()=>{ if(confirm('Supprimer cette séance de l\'historique ?')){ histEcrire(histLire().filter(q=>q.date!==s.date||q.nom!==s.nom)); histOuvrir(nom); } };
+    row.appendChild(x); tb.appendChild(row); });
+  const bp=document.createElement('button'); bp.className='gros'; bp.style.cssText='width:100%;margin-top:12px'; bp.textContent='📄 Rapport d\'évolution (PDF)';
+  bp.onclick=()=>{ try{ const doc=VFCRapport.creerRapportEvolution(nom,h); histPartagerPdf(doc.output('blob'),'evolution_'+nom+'.pdf'); }catch(e){ console.error(e); alert('Impossible de créer le PDF.'); } };
+  z.appendChild(bp);
+  const bs=document.createElement('button'); bs.style.cssText='width:100%;margin-top:8px'; bs.textContent='Supprimer toutes les séances de '+nom;
+  bs.onclick=()=>{ if(confirm('Supprimer tout l\'historique de '+nom+' ? Cette action est définitive.')){ histEcrire(histLire().filter(q=>q.nom!==nom)); histOuvrir(); } };
+  z.appendChild(bs);
+}
+function histOuvrir(nom){
+  const h=histLire(), noms=[...new Set(h.map(s=>s.nom))].sort(), z=$('hPers'); z.innerHTML=''; $('hDetail').innerHTML='';
+  $('histo').style.display='flex';
+  if(!noms.length){ z.innerHTML='<p class="note">Aucune séance enregistrée pour le moment. L\'historique se remplit automatiquement à la fin de chaque séance (de 2 minutes ou plus).</p>'; return; }
+  noms.forEach(n=>{ const b=document.createElement('button'); b.textContent=n+' ('+h.filter(s=>s.nom===n).length+')'; b.style.margin='2px 6px 2px 0'; b.onclick=()=>histAfficher(n); z.appendChild(b); });
+  histAfficher(nom&&noms.includes(nom)?nom:noms[0]);
+}
+$('btnHisto').onclick=()=>histOuvrir();
+$('hFermer').onclick=()=>{ $('histo').style.display='none'; };
+$('hExport').onclick=()=>{ const blob=new Blob([JSON.stringify({vfc_historique:1,seances:histLire()})],{type:'application/json'}), a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='historique_vfc_'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); a.remove(); };
+$('hImport').onclick=()=>$('hFile').click();
+$('hFile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{ const j=JSON.parse(await f.text()); const nouv=(j.seances||[]);
+    const h=histLire(), cles=new Set(h.map(s=>s.nom+'|'+s.date)); let n=0; nouv.forEach(s=>{ if(s&&s.nom&&s.date&&!cles.has(s.nom+'|'+s.date)){ h.push(s); n++; } });
+    histEcrire(h); alert(n+' séance(s) ajoutée(s).'); histOuvrir(); }catch(err){ alert('Fichier non reconnu.'); } e.target.value=''; };
+
 async function terminer(){
   if(!ble.enCours) return;
   ble.enCours=false; ble.stop=true; ble.timers.forEach(clearInterval); ble.timers=[];
@@ -474,6 +548,7 @@ async function terminer(){
   try{ if(ble.verrou) ble.verrou.release(); }catch(e){}
   arreterSon(); etat.mettre_a_jour();
   if(!etat.rr.length){ $('finTxt').textContent='Aucune donnée reçue, rien d\'enregistré.'; $('finLiens').innerHTML=''; $('fin').style.display='flex'; return; }
+  try{ if(etat.hist.length&&etat.hist[etat.hist.length-1][0]>=120){ const h=histLire(); h.push(VFCRapport.resumeSeance(etat,new Date())); histEcrire(h); } }catch(err){ console.error('historique',err); }
   const ex=VFC.exporterSeance(etat);
   let lignes=[]; try{ lignes=JSON.parse(localStorage.getItem('vfc_seances')||'[]'); }catch(e){}
   lignes.push(ex.ligne); try{ localStorage.setItem('vfc_seances',JSON.stringify(lignes)); localStorage.removeItem('vfc_en_cours'); }catch(e){}
