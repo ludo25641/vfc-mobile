@@ -1,0 +1,26 @@
+APPLI MOBILE - Variabilité cardiaque en direct (Polar H10, Android)
+
+1) HÉBERGEMENT (une seule fois)
+ - Créer sur github.com un dépôt "vfc-mobile" (public).
+ - Y mettre les 6 fichiers de ce dossier : index.html, calc.js, sw.js,
+   manifest.webmanifest, icon-192.png, icon-512.png.
+ - Settings > Pages > Source : "Deploy from a branch", branche main, dossier /(root).
+ - Adresse obtenue : https://VOTRE_NOM.github.io/vfc-mobile/
+
+2) INSTALLATION SUR LE TÉLÉPHONE
+ - Ouvrir l'adresse dans Chrome (Android), avec du réseau.
+ - Menu ⋮ > "Ajouter à l'écran d'accueil" / "Installer l'application".
+
+3) UTILISATION
+ - Humidifier la ceinture, la porter, activer le Bluetooth.
+ - Ouvrir l'appli, saisir prénom/âge, "Connecter la ceinture et commencer",
+   choisir "Polar H10" dans la fenêtre Android.
+ - Garder l'écran allumé et l'appli au premier plan.
+ - "Terminer et enregistrer" : télécharger les 3 fichiers (rr_, historique_,
+   seances_direct.csv) pour me les transmettre.
+
+4) LIMITES
+ - Chrome Android uniquement (pas Firefox, pas iPhone).
+ - Ne pas lancer le programme PC en même temps (la ceinture n'accepte qu'une connexion).
+ - Pas de suivi de nuit sur téléphone : il reste sur le PC.
+ - Premier test avec une vraie ceinture à faire : non testé ici.

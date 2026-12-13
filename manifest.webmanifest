@@ -1,0 +1,16 @@
+{
+  "name": "Variabilité cardiaque en direct",
+  "short_name": "VFC direct",
+  "description": "Cohérence cardiaque en direct avec une ceinture Polar H10",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f3ef",
+  "theme_color": "#f4f3ef",
+  "lang": "fr",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

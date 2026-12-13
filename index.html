@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Variabilité cardiaque en direct</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f4f3ef">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root{--bg:#f4f3ef;--card:#fff;--txt:#1f2328;--mut:#6b7280;--line:#e3e1da;
+        --calme:#2e9e5b;--stable:#3a7bd5;--active:#e07b1f;--neutre:#8a8f98}
+  *{box-sizing:border-box} body{margin:0 auto;background:var(--bg);color:var(--txt);
+    font-family:system-ui,"Segoe UI",Roboto,sans-serif;padding:18px;max-width:1100px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  h1{font-size:19px;margin:0}
+  .pill{font-size:13px;padding:5px 12px;border-radius:99px;background:#e8e6df;color:var(--mut)}
+  .pill.ok{background:#dff3e6;color:#1d6b3d}
+
+  .banniere{border-radius:18px;padding:22px 26px;transition:background .6s,color .6s;min-height:170px}
+  .banniere #bTitre{font-size:46px;font-weight:800;line-height:1.1}
+  .banniere #bSous{font-size:18px;margin-top:6px;opacity:.9}
+  .banniere ul{list-style:none;padding:0;margin:16px 0 0;display:flex;gap:10px 22px;flex-wrap:wrap;font-size:16px}
+  .banniere li{opacity:.75} .banniere li.ok{opacity:1;font-weight:700}
+  #refInfo{font-size:14px;margin-top:12px;opacity:.9}
+  .n-net{background:#1f8a4c;color:#fff}
+  .n-probable{background:#a5dcb5;color:#10301b}
+  .n-progres{background:#d5e4f8;color:#14305a}
+  .n-non,.n-calibrage,.n-attente{background:#e9e7df;color:#3a3f47}
+
+  .outils{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
+  button{font:inherit;font-size:15px;padding:9px 16px;border-radius:9px;border:1px solid var(--line);
+    background:var(--card);cursor:pointer} button:hover{background:#f1f0eb}
+  button.gros{font-size:19px;font-weight:700;padding:14px 26px;background:#2e9e5b;color:#fff;border-color:#2e9e5b}
+  button.gros:hover{background:#27874e} button.gros.actif{background:#c2410c;border-color:#c2410c}
+  button.fin{background:#1f2328;color:#fff;border-color:#1f2328}
+  label.opt{font-size:15px;display:flex;align-items:center;gap:6px;padding:0 6px}
+
+  .grille{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+  #etat{font-size:22px;font-weight:700;margin:0 0 8px}
+  #detail{font-size:17px;color:var(--mut);line-height:1.6}
+  #detail b{color:var(--txt)}
+  .guide{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  #zoneCercle{width:190px;height:190px;display:flex;align-items:center;justify-content:center}
+  #cercle{width:170px;height:170px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9ccfb0,#2e9e5b);
+    transform:scale(.45);opacity:.9}
+  #consigne{font-size:24px;font-weight:600;min-height:32px}
+  .reglage{font-size:14px;color:var(--mut);margin-top:6px}
+  .reglage input[type=number]{width:60px;padding:3px}
+  .graphes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  .graphes h2{font-size:14px;margin:0 0 6px;color:var(--mut);font-weight:600}
+  canvas{width:100%;height:230px;display:block}
+  .note{font-size:13px;color:var(--mut);margin-top:14px;line-height:1.5}
+  .voile{position:fixed;inset:0;background:rgba(244,243,239,.98);display:none;align-items:flex-start;justify-content:center;z-index:10;padding:16px;overflow:auto}
+  #fin{z-index:12} #fin .lien{display:block;width:100%;margin:8px 0;text-align:center;text-decoration:none;color:inherit}
+  .boite{margin:auto}
+  .boite{background:#fff;border:1px solid var(--line);border-radius:18px;padding:26px;max-width:460px;width:100%}
+  .boite h2{margin:0 0 14px;font-size:24px}
+  .boite label{display:block;font-size:15px;margin:10px 0 4px;color:var(--mut)}
+  .boite input,.boite select{width:100%;font:inherit;font-size:17px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#fff}
+  #listeProfils{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+  #pErr{color:#b42318;min-height:20px;font-size:14px;margin-top:8px}
+  .boite button.gros{width:100%;margin-top:8px}
+  #cohCard{margin-top:14px}
+  #cohCard .tete{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  #cohCard h2{font-size:14px;margin:0;color:var(--mut);font-weight:600}
+  #cohLabel{font-size:28px;font-weight:800;margin:6px 0}
+  #cohNum{font-size:15px;color:var(--mut);margin-bottom:6px}
+  #cohCard .cvw{position:relative;height:300px}
+  #cohCard canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+  #cohCard.plein{position:fixed;inset:0;z-index:8;margin:0;border-radius:0;display:flex;flex-direction:column}
+  #cohCard.plein .cvw{flex:1;height:auto;min-height:0}
+  #cohCard.plein #cohNum{display:none}
+  #cohCard.plein #cohLabel{font-size:42px;text-align:center}
+  @media(max-width:760px){.grille,.graphes{grid-template-columns:1fr} .banniere #bTitre{font-size:34px}}
+</style></head><body>
+<div id="profil" class="voile"><div class="boite">
+  <h2>Qui fait la séance ?</h2>
+  <div id="listeProfils"></div>
+  <label for="pNom">Prénom</label><input id="pNom" type="text" maxlength="30" autocomplete="off">
+  <label for="pAge">Âge</label><input id="pAge" type="number" min="5" max="100">
+  <label for="pSexe">Sexe (facultatif, sert uniquement au repère d'âge des adultes)</label>
+  <select id="pSexe"><option value="nr">Non précisé</option><option value="femme">Femme</option><option value="homme">Homme</option></select>
+  <label class="opt" style="display:flex;align-items:center;gap:8px;padding:10px 0 0;color:inherit"><input type="checkbox" id="chkDemo"> Mode démonstration (sans ceinture)</label>
+  <div id="pErr"></div>
+  <button id="btnCommencer" class="gros">Connecter la ceinture et commencer</button>
+  <p class="note">Humidifiez les électrodes de la ceinture et portez-la avant de commencer. Une fenêtre Android va vous demander
+  de choisir la ceinture (« Polar H10 »). Ces informations restent sur ce téléphone. Aucun repère d'âge n'est affiché en dessous de 25 ans.
+  Gardez l'écran allumé et cette page au premier plan pendant la séance.</p>
+  <div id="reprise" class="note" style="display:none"></div>
+</div></div>
+<div id="fin" class="voile"><div class="boite">
+  <h2>Séance enregistrée</h2>
+  <p id="finTxt" class="note"></p>
+  <div id="finLiens"></div>
+  <button id="btnNouvelle" class="gros" style="margin-top:14px">Nouvelle séance</button>
+</div></div>
+<header><h1>Variabilité cardiaque en direct</h1><span id="quije" class="pill"></span><span id="statut" class="pill">Connexion…</span></header>
+
+<div id="banniere" class="banniere n-attente">
+  <div id="bTitre">En attente…</div>
+  <div id="bSous">En attente des battements de la ceinture.</div>
+  <ul><li id="cM"></li><li id="cS"></li><li id="cF"></li></ul>
+  <div id="refInfo"></div>
+  <button id="btnPasser" style="display:none;margin-top:10px">Passer l'installation</button>
+</div>
+
+<div id="recup" class="card recup" style="display:none"></div>
+
+<div id="cohCard" class="card">
+  <div class="tete"><h2>Cohérence cardiaque : la fréquence cardiaque en direct (6 dernières minutes)</h2>
+    <button id="btnPlein">Vue simple (plein écran)</button></div>
+  <div id="cohLabel">Mesure en cours…</div>
+  <div id="cohNum"></div>
+  <div class="cvw"><canvas id="gC"></canvas></div>
+</div>
+
+<div class="outils">
+  <button id="btnEx" class="gros">▶ Démarrer l'exercice respiratoire</button>
+  <label class="opt"><input type="checkbox" id="chkSon" checked> Son</label>
+  <label class="opt"><input type="checkbox" id="chkVoix"> Voix</label>
+  <button id="btnRecal">Recalibrer la référence</button>
+  <button id="btnFin" class="fin">Terminer et enregistrer</button>
+</div>
+
+<div class="grille">
+  <div class="card">
+    <div id="etat">En attente…</div>
+    <div id="detail">En attente des battements de la ceinture.</div>
+  </div>
+  <div class="card guide">
+    <div id="zoneCercle"><div id="cercle" style="visibility:hidden"></div></div>
+    <div id="consigne">Guide respiratoire</div>
+    <div class="reglage">
+      Inspiration <input type="number" id="tIns" value="4" min="2" max="10" step="0.5"> s
+      &nbsp; Expiration <input type="number" id="tExp" value="6" min="2" max="14" step="0.5"> s
+    </div>
+    <div class="reglage" id="rythme"></div>
+  </div>
+</div>
+
+<div class="graphes">
+  <div class="card"><h2>Oscillation de la FC avec la respiration (bpm crête à crête) — pointillés : votre référence</h2><canvas id="gA"></canvas></div>
+  <div class="card"><h2>Synchronisation avec le rythme respiratoire (%)</h2><canvas id="gS"></canvas></div>
+  <div class="card"><h2>RMSSD glissant (ms) — pointillés : votre référence · zone grise : repère pour l'âge</h2><canvas id="gR"></canvas></div>
+  <div class="card"><h2>Fréquence cardiaque (bpm)</h2><canvas id="gF"></canvas></div>
+</div>
+
+<p class="note">
+  <b>Le bandeau du haut</b> résume trois signaux, calculés par rapport à votre référence (premières minutes, respiration
+  normale, immobile) et tenus pendant une quinzaine de secondes : le tonus parasympathique (RMSSD au moins 120 % de la référence,
+  ou, en mode exercice, oscillation de la FC au moins 130 %), la synchronisation du cœur avec la respiration (au moins 50 %)
+  et une FC d'au moins 2 bpm sous la référence. <b>Apaisement net</b> = les trois ; <b>probable</b> = deux.<br>
+  En respiration lente (mode exercice), le RMSSD sous-estime l'effet : c'est l'oscillation qui est utilisée.
+  Ce sont des tendances indicatives, pas une mesure exacte du système nerveux ni un diagnostic.<br>
+  <b>La carte « Cohérence »</b> montre la fréquence cardiaque battement après battement. Quand la respiration est lente et
+  régulière, la courbe devient une vague régulière (ici, 6 cycles par minute = une vague toutes les 10 s). L'étiquette
+  compare le rythme de votre cœur à celui du guide (ou à 6 cycles/min sans guide) et ne change qu'après 15 à 30 s stables.
+  La flèche indique l'amplitude de la dernière vague. Ce n'est pas une note à atteindre.<br>
+  <b>Référence fiable ?</b> Pendant le calibrage, le programme vérifie que la FC et le RMSSD restent stables et que l'exercice
+  n'est pas activé. Sinon il prolonge le calibrage (jusqu'à 2 × 30 s) puis signale « référence peu fiable ».<br>
+  <b>Installation :</b> avant le calibrage, 2 minutes pour s'asseoir et se calmer ; le calibrage ne démarre que lorsque la FC est stable.
+</p>
+
+<script src="calc.js"></script>
+<script>
+const etat=new VFC.Etat(90,60); etat.statut='Non connecté';
+const COUL={calme:'#2e9e5b',stable:'#3a7bd5',active:'#e07b1f',calibrage:'#8a8f98',attente:'#8a8f98'};
+const TXT={calme:'Plus calme',stable:'Stable',active:'Plus activé',calibrage:'Calibrage…',attente:'En attente…'};
+const $=id=>document.getElementById(id);
+let exercice=false, AC=null, osc=null, gain=null, phasePrec='', niveauPrec='attente';
+const RANG={attente:0,calibrage:0,non:0,progres:1,probable:2,net:3};
+
+/* ---------- son ---------- */
+function ctx(){ try{ if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();} AC.resume(); }catch(e){console.error(e);} return AC; }
+function demarrerSon(){
+  if(!$('chkSon').checked||osc) return;
+  try{ const c=ctx(); osc=c.createOscillator(); gain=c.createGain(); osc.type='sine';
+    osc.frequency.value=220; gain.gain.value=0; osc.connect(gain).connect(c.destination); osc.start(); }catch(e){}
+}
+function arreterSon(){
+  if(!osc) return;
+  try{ gain.gain.setTargetAtTime(0,AC.currentTime,0.05); osc.stop(AC.currentTime+0.4); }catch(e){}
+  osc=null; gain=null;
+}
+function cloche(){
+  if(!$('chkSon').checked) return;
+  try{ const c=ctx(); [660,990].forEach((f,i)=>{
+    const o=c.createOscillator(), g=c.createGain(); o.type='sine'; o.frequency.value=f;
+    o.connect(g).connect(c.destination); const t0=c.currentTime+i*0.18;
+    g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(0.18,t0+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+1.4); o.start(t0); o.stop(t0+1.5); }); }catch(e){}
+}
+function parler(txt){
+  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(txt);
+    u.lang='fr-FR'; u.rate=0.85; u.volume=0.8; speechSynthesis.speak(u); }catch(e){}
+}
+
+/* ---------- graphes ---------- */
+function tracer(cv,pts,couleur,ref,zeroBase,bornes,bande){
+  const dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
+  cv.width=W*dpr; cv.height=H*dpr;
+  const c=cv.getContext('2d'); c.scale(dpr,dpr); c.clearRect(0,0,W,H);
+  const g={l:42,r:8,t:8,b:22};
+  c.font='12px system-ui,sans-serif'; c.fillStyle='#6b7280'; c.strokeStyle='#e3e1da';
+  if(pts.length<2){c.fillText('en attente de données…',g.l+10,H/2);return;}
+  const tmax=pts[pts.length-1][0], span=Math.max(60,Math.min(300,tmax)), tmin=tmax-span;
+  let vals=pts.map(p=>p[1]); if(ref)vals.push(ref); if(bande)vals.push(bande.bas,bande.haut);
+  let vmin=Math.min(...vals), vmax=Math.max(...vals), m=(vmax-vmin)*0.2||2;
+  vmin-=m; vmax+=m; if(zeroBase)vmin=Math.max(0,vmin); if(bornes){vmin=bornes[0];vmax=bornes[1];}
+  const X=t=>g.l+(t-tmin)/span*(W-g.l-g.r), Y=v=>H-g.b-(v-vmin)/(vmax-vmin)*(H-g.t-g.b);
+  for(let i=0;i<=4;i++){const v=vmin+(vmax-vmin)*i/4,y=Y(v);
+    c.beginPath();c.moveTo(g.l,y);c.lineTo(W-g.r,y);c.stroke();c.fillText(Math.round(v),4,y+4);}
+  c.fillText('il y a '+Math.round(span)+' s',g.l,H-5); c.fillText('maintenant',W-g.r-62,H-5);
+  if(bande){const y1=Y(bande.haut),y2=Y(bande.bas); c.fillStyle='rgba(120,120,120,0.14)';
+    c.fillRect(g.l,y1,W-g.l-g.r,y2-y1); c.fillStyle='#6b7280'; c.fillText('habituel pour l\'âge',g.l+6,y1+14);}
+  if(ref){c.setLineDash([6,5]);c.strokeStyle='#6b7280';c.beginPath();c.moveTo(g.l,Y(ref));
+    c.lineTo(W-g.r,Y(ref));c.stroke();c.setLineDash([]);}
+  c.strokeStyle=couleur;c.lineWidth=2.5;c.lineJoin='round';c.beginPath();
+  pts.forEach((p,i)=>{const x=X(p[0]),y=Y(p[1]);i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();
+}
+
+/* ---------- carte Cohérence ---------- */
+const NOM_COH=['Le cœur cherche son rythme','Le cœur commence à suivre','Le cœur suit le rythme'];
+const COL_COH=['#6b7280','#3a7bd5','#1f8a4c'];
+function tracerCoh(cv,cb,cyc,simple){
+  const dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
+  cv.width=W*dpr; cv.height=H*dpr;
+  const c=cv.getContext('2d'); c.scale(dpr,dpr); c.clearRect(0,0,W,H);
+  const g={l:simple?10:42,r:10,t:simple?14:26,b:simple?8:22}, SPAN=360;
+  c.font='12px system-ui,sans-serif'; c.fillStyle='#6b7280'; c.strokeStyle='#e3e1da';
+  if(!cb||cb.t.length<4){c.fillText('en attente de données…',g.l+10,H/2);return;}
+  const hr=cb.hr, t=cb.t;
+  let lo=Math.min(...hr), hi=Math.max(...hr);
+  if(hi-lo<20){const m=(20-(hi-lo))/2; lo-=m; hi+=m;}          // pas de zoom excessif sur du bruit
+  lo=Math.floor((lo-2)/5)*5; hi=Math.ceil((hi+2)/5)*5;
+  const X=s=>g.l+(s+SPAN)/SPAN*(W-g.l-g.r), Y=v=>H-g.b-(v-lo)/(hi-lo)*(H-g.t-g.b);
+  if(!simple){for(let v=lo;v<=hi;v+=5){const y=Y(v);c.beginPath();c.moveTo(g.l,y);c.lineTo(W-g.r,y);c.stroke();c.fillText(v,6,y+4);}
+    c.fillText('il y a 6 min',g.l,H-5); c.fillText('maintenant',W-g.r-62,H-5);}
+  // repères du rythme du guide (dernière minute) : une vague attendue par cycle
+  const T=60/Math.max(3,cyc||6);
+  c.save(); c.setLineDash([3,4]); c.strokeStyle='#b8b5ab';
+  for(let k=0;k*T<=60;k++){const x=X(-k*T); c.beginPath(); c.moveTo(x,g.t-6); c.lineTo(x,H-g.b); c.stroke();}
+  c.restore();
+  if(!simple){c.fillStyle='#6b7280'; c.textAlign='right';
+    c.fillText('pointillés : 1 cycle = '+T.toFixed(0)+' s',W-g.r,g.t-10); c.textAlign='left';}
+  // courbe
+  c.strokeStyle='#c2410c'; c.lineWidth=simple?3.5:2.5; c.lineJoin='round'; c.beginPath();
+  hr.forEach((v,i)=>{const x=X(t[i]),y=Y(v); i?c.lineTo(x,y):c.moveTo(x,y);}); c.stroke();
+  // amplitude de la dernière vague (30 dernières secondes)
+  let i0=t.findIndex(s=>s>=-30); if(i0<0)i0=0;
+  if(t.length-i0>=20){
+    let imin=i0,imax=i0; for(let i=i0;i<t.length;i++){if(hr[i]<hr[imin])imin=i; if(hr[i]>hr[imax])imax=i;}
+    const amp=hr[imax]-hr[imin];
+    if(amp>=3){
+      const x=X(t[imin])-14, y1=Y(hr[imax]), y2=Y(hr[imin]);
+      c.strokeStyle='#374151'; c.fillStyle='#374151'; c.lineWidth=1.5;
+      c.beginPath(); c.moveTo(x,y1); c.lineTo(x,y2); c.stroke();
+      [[y1,1],[y2,-1]].forEach(([y,d])=>{c.beginPath(); c.moveTo(x,y); c.lineTo(x-4,y+6*d); c.lineTo(x+4,y+6*d); c.closePath(); c.fill();});
+      if(!simple){c.font='13px system-ui,sans-serif'; c.fillStyle='#374151';
+        c.fillText('↕ amplitude de la dernière vague : '+amp.toFixed(0)+' bpm',g.l+8,g.t+14);}
+    }
+  }
+}
+function majCoh(d){
+  const niv=d.coh_niv, el=$('cohLabel');
+  if(niv==null){el.textContent='Mesure en cours…'; el.style.color=COL_COH[0];}
+  else{el.textContent=NOM_COH[niv]; el.style.color=COL_COH[niv];}
+  let n='';
+  if(d.amp!=null&&d.coherence!=null&&d.resp!=null){
+    n='Oscillation '+d.amp.toFixed(0)+' bpm · synchronisation '+Math.round(d.coherence*100)+' % · cœur à '+d.resp.toFixed(1)
+     +' cycles/min (guide : '+(d.cyc||6).toFixed(1)+')';}
+  $('cohNum').textContent=n;
+  tracerCoh($('gC'),d.courbe,d.cyc,$('cohCard').classList.contains('plein'));
+}
+$('btnPlein').onclick=()=>{
+  const k=$('cohCard'); k.classList.toggle('plein');
+  $('btnPlein').textContent=k.classList.contains('plein')?'Retour':'Vue simple (plein écran)';
+};
+
+/* ---------- mise à jour ---------- */
+const MSG={
+  net:['Apaisement net','Les trois signaux sont réunis depuis quelques secondes.'],
+  probable:['Apaisement probable','Deux signaux sur trois sont réunis.'],
+  progres:['En progression','Un seul signal pour l\'instant. Continuez : respiration lente, par le ventre.'],
+  non:['Pas encore apaisé','Respirez lentement, relâchez la mâchoire et les épaules.'],
+  attente:['En attente…','Accumulation des premiers battements (environ 40 s)…']};
+function dur(x,enc){return x==null?(enc?'en cours…':'non atteint'):(x>=60?Math.floor(x/60)+' min '+String(Math.round(x%60)).padStart(2,'0')+' s':Math.round(x)+' s');}
+function ligneRecup(r,enc){return 'pic '+r.fc_pic+' bpm · −20 bpm : <b>'+dur(r.t20,enc)+'</b> · retour de la FC près de la référence : <b>'+dur(r.t_ref,enc)
+  +'</b> · RMSSD revenu à la référence : <b>'+dur(r.t_rm,enc)+'</b> · récupération <b>'+r.mode+'</b>';}
+function majRecup(rc){
+  const el=$('recup'); if(!rc){el.style.display='none';return;}
+  let h='';
+  if(rc.etat==='effort'&&rc.en_cours)h='<h2>Récupération</h2>Effort détecté, FC au pic : '+rc.en_cours.fc_pic+' bpm. Le chronomètre démarre dès qu\'elle redescend.';
+  else if(rc.etat==='recup'&&rc.en_cours)h='<h2>Récupération en cours ('+dur(rc.ecoule)+' depuis le pic)</h2>'+ligneRecup(rc.en_cours,true);
+  if(rc.liste.length){h+=(h?'<br>':'<h2>Dernières récupérations</h2>')+rc.liste.slice().reverse().map(ligneRecup).join('<br>');}
+  el.innerHTML=h; el.style.display=h?'block':'none';
+}
+async function maj(){
+  let recu=false;
+  try{
+    const cyc=60/((parseFloat($('tIns').value)||4)+(parseFloat($('tExp').value)||6));
+    etat.definir_mode(exercice,cyc); const d=etat.instantane(); recu=true;
+    if(!d.profil){ $('profil').style.display='flex'; return; }
+    $('profil').style.display='none';
+    $('quije').textContent=d.profil.nom+', '+d.profil.age+' ans';
+    const s=$('statut'); s.textContent=d.statut; s.className='pill'+(d.connecte?' ok':'');
+
+    const niv=d.verdict.niveau;
+    let titre,sous;
+    if(niv==='calibrage'){titre='Calibrage…';
+      sous='Calcul de votre référence : encore '+Math.round(d.calib_restant||0)+' s. '
+        +(exercice?'⚠ L\'exercice est activé : la référence sera prise en respiration guidée.':'Respirez normalement, restez immobile.');
+      if(d.coherence!=null)sous+=' Synchronisation actuelle : '+Math.round(d.coherence*100)+' %.';}
+    else if(niv==='attente'&&d.hr==null){titre='En attente…';sous='En attente des battements de la ceinture.';}
+    else {[titre,sous]=MSG[niv];}
+    const ins=d.install||{};
+    if(ins.etat==='actif'){
+      titre='Installez-vous';
+      sous=(ins.restant>0)
+        ?'Asseyez-vous, dos soutenu, pieds au sol. Ne parlez pas, respirez normalement. Le calibrage commence dans '+Math.ceil(ins.restant)+' s.'
+        :'Encore un instant : on attend que la fréquence cardiaque se stabilise avant le calibrage…';
+    }
+    $('btnPasser').style.display=(ins.etat==='actif')?'inline-block':'none';
+    $('banniere').className='banniere n-'+(ins.etat==='actif'?'calibrage':niv);
+    let ri='';
+    if(niv==='calibrage'&&d.calib_msg)ri='⏳ '+d.calib_msg;
+    else if(d.ref_fiable===false)ri='⚠ Référence peu fiable : '+d.ref_raisons.join(' ; ')+'. Le bandeau est à interpréter avec prudence : cliquez « Recalibrer la référence » (assis, immobile, respiration normale, exercice arrêté).';
+    else if(d.ref_fiable===true)ri=d.ref_raisons.length?('✓ Référence stable, mais '+d.ref_raisons.join(' ; ')+' : à surveiller.'):'✓ Référence fiable';
+    $('refInfo').textContent=ri;
+    $('bTitre').textContent=titre; $('bSous').textContent=sous;
+    document.title=(niv==='net'?'● ':niv==='probable'?'◐ ':'')+'Variabilité cardiaque en direct';
+    const val={
+      M:exercice?((d.amp!=null&&d.ref_amp)?' ('+d.amp.toFixed(0)+' bpm, réf. '+d.ref_amp.toFixed(0)+')':'')
+               :((d.rmssd!=null&&d.ref)?' ('+d.rmssd.toFixed(0)+' ms, réf. '+d.ref.toFixed(0)+')':''),
+      S:d.coherence!=null?' ('+Math.round(d.coherence*100)+' %)':'',
+      F:(d.hr_moy!=null&&d.ref_hr)?' ('+Math.round(d.hr_moy)+' bpm, réf. '+Math.round(d.ref_hr)+')':''};
+    const L={M:(exercice?'Oscillation de la FC ≥ 130 % de la référence':'RMSSD ≥ 120 % de la référence')+val.M,
+             S:'Synchronisation avec la respiration ≥ 50 %'+val.S,
+             F:'FC moyenne ≥ 2 bpm sous la référence'+val.F};
+    ['M','S','F'].forEach(k=>{const x=d.verdict.criteres[k], li=$('c'+k);
+      li.textContent=(x===true?'✓ ':x===false?'○ ':'– ')+L[k]; li.className=x===true?'ok':'';});
+    if(RANG[niv]>=2&&RANG[niveauPrec]<2) cloche();
+    niveauPrec=niv;
+
+    $('etat').textContent=(['calme','stable','active'].includes(d.etat)?'Tonus au repos (RMSSD) : ':'')+TXT[d.etat];
+    $('etat').style.color=COUL[d.etat];
+    let det='';
+    if(d.rmssd!=null){
+      det+='RMSSD <b>'+d.rmssd.toFixed(0)+' ms</b>';
+      if(d.ratio!=null)det+=' ('+Math.round(d.ratio*100)+' % de votre référence de '+d.ref.toFixed(0)+' ms)';
+    }
+    if(d.hr!=null)det+=(det?' &nbsp;·&nbsp; ':'')+'FC <b>'+Math.round(d.hr)+' bpm</b>';
+    if(d.amp!=null){
+      det+='<br>Oscillation <b>'+d.amp.toFixed(1)+' bpm</b>';
+      if(d.ratio_amp!=null)det+=' ('+Math.round(d.ratio_amp*100)+' % de la référence)';
+      det+=' &nbsp;·&nbsp; synchronisation <b>'+Math.round(d.coherence*100)+' %</b>'
+         +' &nbsp;·&nbsp; cœur à <b>'+d.resp.toFixed(1)+'</b> cycles/min';
+      if(exercice){const T=(parseFloat($('tIns').value)||4)+(parseFloat($('tExp').value)||6);
+        det+=' (guide : '+(60/T).toFixed(1)+')';}
+    }
+    if(d.norme){det+='<br>Repère pour '+d.profil.age+' ans (adultes, allongés, 5 min) : RMSSD habituel d\'environ <b>'
+        +d.norme.moy.toFixed(0)+' ms</b> (de '+d.norme.bas.toFixed(0)+' à '+d.norme.haut.toFixed(0)
+        +'). Simple repère, pas un objectif'+(exercice?' ; en respiration lente le RMSSD n\'est pas comparable.':'.');}
+    else if(d.profil.age<25||d.profil.age>74){det+='<br>Pas de repère fiable pour cet âge : seule l\'évolution de la personne est affichée.';}
+    $('detail').innerHTML=det||'En attente des battements de la ceinture.';
+    majRecup(d.recup);
+    majCoh(d);
+
+    const col_=(i,k)=>d.hist.filter(h=>h[i]!=null).map(h=>[h[0],h[i]*k]);
+    tracer($('gA'),col_(3,1),'#7c3aed',d.ref_amp,true);
+    tracer($('gS'),col_(4,100),'#0e7490',null,false,[0,100]);
+    tracer($('gR'),col_(1,1),COUL.calme,d.ref,true,null,d.norme);
+    tracer($('gF'),col_(2,1),'#c2410c',null,false);
+  }catch(err){
+    console.error(err);
+    $('statut').textContent=recu?('Erreur d\'affichage : '+err.message):'Erreur d\'affichage';
+    $('statut').className='pill';
+  }
+}
+setInterval(maj,1000); maj();
+
+/* ---------- profil ---------- */
+async function initProfils(){
+  try{ const pr=JSON.parse(localStorage.getItem('vfc_profils')||'{}'); const z=$('listeProfils'); z.innerHTML='';
+    Object.entries(pr).forEach(([nom,p])=>{ const b=document.createElement('button'); b.textContent=nom+' · '+p.age+' ans';
+      b.onclick=()=>{$('pNom').value=nom; $('pAge').value=p.age; $('pSexe').value=p.sexe;}; z.appendChild(b); });
+  }catch(e){}
+}
+$('btnCommencer').onclick=()=>{
+  const nom=$('pNom').value.trim(), age=parseInt($('pAge').value,10);
+  if(!nom||!(age>=5&&age<=100)){ $('pErr').textContent='Indiquez un prénom et un âge (5 à 100 ans).'; return; }
+  const profil={nom,age,sexe:$('pSexe').value};
+  try{ const pr=JSON.parse(localStorage.getItem('vfc_profils')||'{}'); pr[nom]={age,sexe:profil.sexe}; localStorage.setItem('vfc_profils',JSON.stringify(pr)); }catch(e){}
+  $('pErr').textContent=''; lancer(profil,$('chkDemo').checked);
+};
+initProfils();
+
+/* ---------- boutons ---------- */
+$('btnEx').onclick=()=>{
+  exercice=!exercice;
+  $('btnEx').textContent=exercice?'■ Arrêter l\'exercice':'▶ Démarrer l\'exercice respiratoire';
+  $('btnEx').classList.toggle('actif',exercice);
+  if(exercice){ctx(); demarrerSon();} else arreterSon();
+  maj();
+};
+$('chkSon').onchange=()=>{ if(!exercice) return; $('chkSon').checked?demarrerSon():arreterSon(); };
+$('btnRecal').onclick=()=>etat.recalibrer();
+$('btnPasser').onclick=()=>etat.passer_installation();
+$('btnFin').onclick=()=>terminer();
+
+/* ---------- séance : Bluetooth, calcul, enregistrement ---------- */
+const ble={dev:null,stop:false,demo:false,timers:[],verrou:null,enCours:false};
+function demoPas(deb){
+  if(ble.stop) return;
+  const el=(Date.now()-deb)/1000, [f,a,b]=el<50?[0.25,22,850]:[0.1,70,920];
+  const g=(Math.random()+Math.random()+Math.random()-1.5)*8*1.6;
+  const rr=b+a*Math.sin(2*Math.PI*f*el)+g; etat.ajouter(Math.round(60000/rr),[rr]); setTimeout(()=>demoPas(deb),rr);
+}
+async function boucleBLE(dev){
+  while(!ble.stop){
+    try{
+      etat.statut='Connexion à la ceinture…'; etat.connecte=false;
+      const srv=await dev.gatt.connect(); etat.nouveau_segment();
+      const svc=await srv.getPrimaryService('heart_rate'), ch=await svc.getCharacteristic('heart_rate_measurement');
+      ch.addEventListener('characteristicvaluechanged',ev=>{ const [hr,rr]=VFC.lirePaquetFC(ev.target.value); etat.ajouter(hr,rr); });
+      await ch.startNotifications(); etat.statut='Connecté : '+(dev.name||'ceinture'); etat.connecte=true;
+      await new Promise(res=>dev.addEventListener('gattserverdisconnected',res,{once:true}));
+    }catch(e){ etat.statut='Erreur Bluetooth : '+(e&&e.message?e.message:e); }
+    etat.connecte=false; if(ble.stop) break;
+    etat.statut='Connexion perdue, reconnexion…'; await new Promise(r=>setTimeout(r,2500));
+  }
+}
+async function garderEcranAllume(){
+  try{ if('wakeLock' in navigator) ble.verrou=await navigator.wakeLock.request('screen'); }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&ble.enCours) garderEcranAllume(); });
+function lancer(profil,demo){          // appelé directement par un clic : requestDevice doit partir tout de suite
+  let prom=null;
+  if(!demo){
+    if(!navigator.bluetooth){ $('pErr').textContent='Ce navigateur ne gère pas le Bluetooth web. Utilisez Chrome sur Android.'; return; }
+    prom=navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
+  }
+  (async()=>{
+    try{
+      let dev=null; if(prom) dev=await prom;
+      ble.stop=false; ble.demo=demo; ble.dev=dev; ble.enCours=true;
+      etat.demarrer(profil); etat.statut=demo?'MODE DÉMONSTRATION (aucune ceinture)':'Connexion…'; etat.connecte=demo;
+      $('profil').style.display='none';
+      garderEcranAllume();
+      ble.timers.push(setInterval(()=>etat.mettre_a_jour(),2000));
+      ble.timers.push(setInterval(sauvegardeAuto,30000));
+      if(demo) demoPas(Date.now()); else boucleBLE(dev);
+      maj();
+    }catch(e){
+      $('profil').style.display='flex';
+      $('pErr').textContent=(e&&e.name==='NotFoundError')?'Aucune ceinture choisie. Réessayez.':('Connexion impossible : '+(e&&e.message?e.message:e));
+    }
+  })();
+}
+function sauvegardeAuto(){
+  try{ localStorage.setItem('vfc_en_cours',JSON.stringify({profil:etat.profil,date:new Date().toISOString(),rr:etat.rr.map(v=>Math.round(v*10)/10)})); }catch(e){}
+}
+function telecharger(nom,texte,type){
+  const blob=new Blob([texte],{type:(type||'text/csv')+';charset=utf-8'}), a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=nom; a.className='lien'; a.textContent='⬇ '+nom; return a;
+}
+async function terminer(){
+  if(!ble.enCours) return;
+  ble.enCours=false; ble.stop=true; ble.timers.forEach(clearInterval); ble.timers=[];
+  try{ if(ble.dev&&ble.dev.gatt.connected) ble.dev.gatt.disconnect(); }catch(e){}
+  try{ if(ble.verrou) ble.verrou.release(); }catch(e){}
+  arreterSon(); etat.mettre_a_jour();
+  if(!etat.rr.length){ $('finTxt').textContent='Aucune donnée reçue, rien d\'enregistré.'; $('finLiens').innerHTML=''; $('fin').style.display='flex'; return; }
+  const ex=VFC.exporterSeance(etat);
+  let lignes=[]; try{ lignes=JSON.parse(localStorage.getItem('vfc_seances')||'[]'); }catch(e){}
+  lignes.push(ex.ligne); try{ localStorage.setItem('vfc_seances',JSON.stringify(lignes)); localStorage.removeItem('vfc_en_cours'); }catch(e){}
+  const zone=$('finLiens'); zone.innerHTML='';
+  const f1=telecharger('rr_'+ex.qui+'_'+ex.stamp+'.csv',ex.rrTxt), f2=telecharger('historique_'+ex.qui+'_'+ex.stamp+'.csv',ex.hTxt),
+        f3=telecharger('seances_direct.csv','﻿'+VFC.ENTETE_SEANCES+'\n'+lignes.join('\n')+'\n');
+  [f1,f2,f3].forEach(a=>{ const b=document.createElement('button'); b.className='lien'; b.textContent=a.textContent; b.onclick=()=>a.click(); zone.appendChild(b); });
+  if(navigator.canShare&&navigator.share){
+    const fichiers=[new File([ex.rrTxt],'rr_'+ex.qui+'_'+ex.stamp+'.csv',{type:'text/csv'}), new File([ex.hTxt],'historique_'+ex.qui+'_'+ex.stamp+'.csv',{type:'text/csv'})];
+    if(navigator.canShare({files:fichiers})){ const s=document.createElement('button'); s.className='lien gros'; s.textContent='Partager les fichiers de la séance';
+      s.onclick=()=>navigator.share({files:fichiers,title:'Séance VFC'}).catch(()=>{}); zone.insertBefore(s,zone.firstChild); }
+  }
+  $('finTxt').textContent='Durée : '+(etat.hist.length?Math.round(etat.hist[etat.hist.length-1][0]/60):0)+' min. Enregistrez les fichiers ci-dessous (dossier Téléchargements) pour pouvoir me les transmettre. Ils sont aussi gardés dans ce téléphone jusqu\'à la prochaine séance.';
+  $('fin').style.display='flex';
+}
+$('btnNouvelle').onclick=()=>location.reload();
+window.addEventListener('beforeunload',e=>{ if(ble.enCours){ e.preventDefault(); e.returnValue=''; } });
+(function reprise(){
+  try{ const s=JSON.parse(localStorage.getItem('vfc_en_cours')||'null'); if(!s||!s.rr||!s.rr.length) return;
+    const z=$('reprise'); z.style.display='block'; z.innerHTML='Une séance interrompue (' +s.profil.nom+', '+s.date.slice(0,16).replace('T',' ')+') est conservée dans ce téléphone. ';
+    const b=document.createElement('button'); b.textContent='Télécharger ses battements';
+    b.onclick=()=>{ const a=telecharger('rr_interrompue_'+s.date.slice(0,16).replace(/[-:T]/g,'')+'.csv',s.rr.join('\n')); document.body.appendChild(a); a.click(); a.remove(); };
+    z.appendChild(b);
+  }catch(e){}
+})();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- guide respiratoire (cercle + son + voix) ---------- */
+function anim(){
+  const cer=$('cercle');
+  const ti=Math.max(1,parseFloat($('tIns').value)||4), te=Math.max(1,parseFloat($('tExp').value)||6), T=ti+te;
+  $('rythme').textContent='soit '+(60/T).toFixed(1)+' cycles/min · expiration '+(te/ti).toFixed(1)+' × l\'inspiration';
+  cer.style.visibility=exercice?'visible':'hidden';
+  if(exercice){
+    const t=(performance.now()/1000)%T; let s,txt,phase;
+    if(t<ti){s=0.5-0.5*Math.cos(Math.PI*t/ti); phase='ins'; txt='Inspirez (ventre) · '+Math.ceil(ti-t);}
+    else{s=0.5+0.5*Math.cos(Math.PI*(t-ti)/te); phase='exp'; txt='Expirez lentement · '+Math.ceil(T-t);}
+    cer.style.transform='scale('+(0.45+0.55*s)+')';
+    $('consigne').textContent=txt;
+    if(osc&&AC){ try{ osc.frequency.setTargetAtTime(220+110*s,AC.currentTime,0.05);
+      gain.gain.setTargetAtTime(0.015+0.085*s,AC.currentTime,0.08);}catch(e){} }
+    if(phase!==phasePrec){ phasePrec=phase; if($('chkVoix').checked) parler(phase==='ins'?'Inspirez':'Expirez'); }
+  } else { $('consigne').textContent='Guide respiratoire'; phasePrec=''; }
+  requestAnimationFrame(anim);
+}
+anim();
+</script></body></html>
