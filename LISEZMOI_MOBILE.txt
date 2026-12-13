@@ -19,7 +19,19 @@ APPLI MOBILE - Variabilité cardiaque en direct (Polar H10, Android)
  - "Terminer et enregistrer" : télécharger les 3 fichiers (rr_, historique_,
    seances_direct.csv) pour me les transmettre.
 
-4) LIMITES
+4) FONCTIONS (à jour)
+ - Rapport PDF de 3 pages à la fin de chaque séance (chiffres clés, phases avant/pendant/après,
+   graphiques, indicateurs détaillés SDNN/pNN50/LF/HF).
+ - Référence recalculée au lancement de l'exercice (minute la plus calme d'avant).
+ - Historique par personne (bouton sur l'écran de départ) : courbes, liste, rapport d'évolution PDF,
+   sauvegarde / restauration par fichier.
+ - Test de résonance (case à cocher sur l'écran de départ) : calibrage, 2 min calmes, 5 étapes de
+   3 min (6,5 à 4,5 cycles/min) enchaînées automatiquement, 3 min calmes, puis rapport avec le
+   rythme retenu. Durée totale : environ 25 min, assis, sans parler.
+ - Protocole d'une séance classique : 3 à 4 min calme, exercice guidé (bouton), arrêt du guide,
+   3 à 4 min immobile en respiration naturelle, puis « Terminer et enregistrer ».
+
+5) LIMITES
  - Chrome Android uniquement (pas Firefox, pas iPhone).
  - Ne pas lancer le programme PC en même temps (la ceinture n'accepte qu'une connexion).
  - Pas de suivi de nuit sur téléphone : il reste sur le PC.

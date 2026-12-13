@@ -82,6 +82,7 @@
   <label for="pSexe">Sexe (facultatif, sert uniquement au repère d'âge des adultes)</label>
   <select id="pSexe"><option value="nr">Non précisé</option><option value="femme">Femme</option><option value="homme">Homme</option></select>
   <label class="opt" style="display:flex;align-items:center;gap:8px;padding:10px 0 0;color:inherit"><input type="checkbox" id="chkDemo"> Mode démonstration (sans ceinture)</label>
+  <label class="opt" style="display:flex;align-items:flex-start;gap:8px;padding:8px 0 0;color:inherit"><input type="checkbox" id="chkRes" style="margin-top:4px"> <span><b>Test de résonance</b> (environ 25 min, assis) : l'appli enchaîne seule 5 rythmes de 6,5 à 4,5 cycles par minute</span></label>
   <div id="pErr"></div>
   <button id="btnCommencer" class="gros">Connecter la ceinture et commencer</button>
   <button id="btnHisto" style="width:100%;margin-top:10px">📈 Historique par personne</button>
@@ -109,6 +110,7 @@
 </div></div>
 <header><h1>Variabilité cardiaque en direct</h1><span id="quije" class="pill"></span><span id="statut" class="pill">Connexion…</span></header>
 
+<div id="resBarre" class="card" style="display:none;margin:8px 0;position:sticky;top:0;z-index:6"><div style="display:flex;gap:12px;align-items:center"><div style="width:84px;height:84px;display:flex;align-items:center;justify-content:center;flex:none"><div id="miniCercle" style="width:80px;height:80px;border-radius:50%;background:#2e9e5b;opacity:.85;transform:scale(.45)"></div></div><div style="flex:1"><div id="resTxt"></div><div id="miniConsigne" style="font-weight:700;margin-top:4px"></div></div></div><div style="height:6px;background:#e5e7eb;border-radius:3px;margin-top:8px"><div id="resProg" style="height:6px;border-radius:3px;background:#2e9e5b;width:0"></div></div></div>
 <div id="banniere" class="banniere n-attente">
   <div id="bTitre">En attente…</div>
   <div id="bSous">En attente des battements de la ceinture.</div>
@@ -341,7 +343,7 @@ async function maj(){
     if(niv==='calibrage'&&d.calib_msg)ri='⏳ '+d.calib_msg;
     else if(d.ref_fiable===false)ri='⚠ Référence peu fiable : '+d.ref_raisons.join(' ; ')+'. Le bandeau est à interpréter avec prudence : cliquez « Recalibrer la référence » (assis, immobile, respiration normale, exercice arrêté).';
     else if(d.ref_fiable===true)ri=d.ref_raisons.length?('✓ Référence stable, mais '+d.ref_raisons.join(' ; ')+' : à surveiller.'):'✓ Référence fiable';
-    $('refInfo').textContent=ri+(d.ref_note?' '+d.ref_note:'');
+    $('refInfo').textContent=ri+(d.ref_note?' · '+d.ref_note:'');
     $('bTitre').textContent=titre; $('bSous').textContent=sous;
     document.title=(niv==='net'?'● ':niv==='probable'?'◐ ':'')+'Variabilité cardiaque en direct';
     const val={
@@ -406,18 +408,58 @@ $('btnCommencer').onclick=()=>{
   if(!nom||!(age>=5&&age<=100)){ $('pErr').textContent='Indiquez un prénom et un âge (5 à 100 ans).'; return; }
   const profil={nom,age,sexe:$('pSexe').value};
   try{ const pr=JSON.parse(localStorage.getItem('vfc_profils')||'{}'); pr[nom]={age,sexe:profil.sexe}; localStorage.setItem('vfc_profils',JSON.stringify(pr)); }catch(e){}
-  $('pErr').textContent=''; lancer(profil,$('chkDemo').checked);
+  $('pErr').textContent=''; lancer(profil,$('chkDemo').checked); if($('chkRes').checked) resDemarrer();
 };
 initProfils();
 
 /* ---------- boutons ---------- */
-$('btnEx').onclick=()=>{
-  exercice=!exercice;
+function basculerExo(on){
+  if(on===exercice) return; exercice=on;
   $('btnEx').textContent=exercice?'■ Arrêter l\'exercice':'▶ Démarrer l\'exercice respiratoire';
   $('btnEx').classList.toggle('actif',exercice);
   if(exercice){ctx(); demarrerSon();} else arreterSon();
   maj();
-};
+}
+$('btnEx').onclick=()=>basculerExo(!exercice);
+
+/* ---------- test de résonance : 5 rythmes de 3 min, enchaînés automatiquement ---------- */
+let res=null;
+const RES_CPM=[6.5,6.0,5.5,5.0,4.5];
+function tEtat(){ return etat.horloge()-etat.t0; }
+function resDemarrer(){
+  const e=parseFloat(new URLSearchParams(location.search).get('echelle'))||1;   // « echelle » : réservé aux essais
+  res={e,i:-1,attente:true,fini:false,etapes:[],plan:[{k:'calme',d:120*e},...RES_CPM.map(c=>({k:'guide',cpm:c,d:180*e})),{k:'calme',d:180*e,fin:true}]};
+  $('resBarre').style.display='block'; $('btnEx').style.display='none'; $('btnRecal').style.display='none';
+}
+function resFermerEtape(){            // enregistre l'étape guidée qui se termine
+  if(!res||res.i<0) return; const st=res.plan[res.i]; if(!st) return;
+  if(st.k==='guide'&&st.t0!=null) res.etapes.push({cpm:st.cpm,t0:st.t0,t1:tEtat()});
+}
+function resEtape(i,now){
+  resFermerEtape(); res.i=i;
+  if(i>=res.plan.length){ res.fini=true; $('resTxt').innerHTML='<b>Test terminé</b> : enregistrement en cours…'; terminer(); return; }
+  const st=res.plan[i]; st.t_fin=now+st.d; st.t0=tEtat();
+  if(st.k==='guide'){
+    const T=60/st.cpm; $('tIns').value=(Math.round(0.4*T*10)/10).toString(); $('tExp').value=(Math.round(0.6*T*10)/10).toString(); basculerExo(true);
+  } else basculerExo(false);
+}
+function mmss(s){ s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+function resTick(){
+  if(!res||res.fini||!ble.enCours) return; const now=performance.now()/1000, z=$('resTxt');
+  if(res.attente){
+    if(etat.ref!=null){ res.attente=false; resEtape(0,now); }
+    else { z.innerHTML='<b>Test de résonance</b> · installation et calibrage en cours… Restez immobile, respirez naturellement. Les 5 étapes guidées commencent ensuite.'; return; }
+  }
+  const st=res.plan[res.i]; if(!st) return; const reste=st.t_fin-now;
+  if(reste<=0){ resEtape(res.i+1,now); return; }
+  const g=res.plan.slice(1,6), n=res.i; let txt;
+  if(st.k==='guide') txt='<b>Étape '+n+' sur 5</b> · '+st.cpm.toFixed(1).replace('.',',')+' cycles par minute · reste '+mmss(reste)+'<br><small>Suivez le cercle. Respiration abdominale, régulière, sans parler.</small>';
+  else if(st.fin) txt='<b>Phase calme finale</b> · reste '+mmss(reste)+'<br><small>Arrêtez le guide : respirez naturellement, immobile. Le test se terminera tout seul.</small>';
+  else txt='<b>Phase calme de départ</b> · reste '+mmss(reste)+'<br><small>Respiration naturelle, immobile. L\'exercice guidé démarre ensuite tout seul.</small>';
+  const total=res.plan.reduce((s,p)=>s+p.d,0), fait=res.plan.slice(0,res.i).reduce((s,p)=>s+p.d,0)+(st.d-reste);
+  z.innerHTML=txt; $('resProg').style.width=Math.round(100*fait/total)+'%';
+}
+setInterval(resTick,500);
 $('chkSon').onchange=()=>{ if(!exercice) return; $('chkSon').checked?demarrerSon():arreterSon(); };
 $('btnRecal').onclick=()=>etat.recalibrer();
 $('btnPasser').onclick=()=>etat.passer_installation();
@@ -514,7 +556,7 @@ function histAfficher(nom){
   const tb=document.createElement('div'); tb.style.cssText='font-size:13px;margin-top:8px'; z.appendChild(tb);
   h.slice().reverse().forEach(s=>{ const r=histRepos(s), row=document.createElement('div'); row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-top:1px solid #e5e7eb';
     const d=s.avant&&s.apres?((s.apres.rm-s.avant.rm>0?'+':'')+(s.apres.rm-s.avant.rm).toFixed(1)+' ms'):'–';
-    row.innerHTML='<span>'+jj(s.date)+' · '+Math.round(s.duree/60)+' min'+(s.type==='resonance'?' · résonance':'')+'<br><small>repos '+(r?Math.round(r.m.fc)+' bpm, '+r.m.rm.toFixed(1)+' ms'+(r.c?' *':''):'–')+' · après-avant '+d+'</small></span>';
+    row.innerHTML='<span>'+jj(s.date)+' · '+Math.round(s.duree/60)+' min'+(s.type==='resonance'?' · résonance'+(s.resonance&&s.resonance.retenu!=null?' '+s.resonance.retenu.toFixed(1).replace('.',',')+'/min':''):'')+'<br><small>repos '+(r?Math.round(r.m.fc)+' bpm, '+r.m.rm.toFixed(1)+' ms'+(r.c?' *':''):'–')+' · après-avant '+d+'</small></span>';
     const x=document.createElement('button'); x.textContent='Supprimer'; x.style.padding='6px 10px';
     x.onclick=()=>{ if(confirm('Supprimer cette séance de l\'historique ?')){ histEcrire(histLire().filter(q=>q.date!==s.date||q.nom!==s.nom)); histOuvrir(nom); } };
     row.appendChild(x); tb.appendChild(row); });
@@ -548,13 +590,16 @@ async function terminer(){
   try{ if(ble.verrou) ble.verrou.release(); }catch(e){}
   arreterSon(); etat.mettre_a_jour();
   if(!etat.rr.length){ $('finTxt').textContent='Aucune donnée reçue, rien d\'enregistré.'; $('finLiens').innerHTML=''; $('fin').style.display='flex'; return; }
-  try{ if(etat.hist.length&&etat.hist[etat.hist.length-1][0]>=120){ const h=histLire(); h.push(VFCRapport.resumeSeance(etat,new Date())); histEcrire(h); } }catch(err){ console.error('historique',err); }
+  let R=null;
+  try{ if(res){ resFermerEtape(); res.plan[res.i]&&(res.plan[res.i].t0=null); R=VFCRapport.resultatResonance(etat,res.etapes.filter(x=>x.t1-x.t0>=120)); } }catch(err){ console.error('résonance',err); }
+  try{ if(etat.hist.length&&etat.hist[etat.hist.length-1][0]>=120){ const h=histLire();
+    h.push(VFCRapport.resumeSeance(etat,new Date(),R?'resonance':'seance',R?{resonance:{retenu:R.retenu,plage:R.plage,etapes:R.lignes.map(l=>({cpm:l.cpm,amp:l.amp,coh:l.coh,ok:l.ok}))}}:null)); histEcrire(h); } }catch(err){ console.error('historique',err); }
   const ex=VFC.exporterSeance(etat);
   let lignes=[]; try{ lignes=JSON.parse(localStorage.getItem('vfc_seances')||'[]'); }catch(e){}
   lignes.push(ex.ligne); try{ localStorage.setItem('vfc_seances',JSON.stringify(lignes)); localStorage.removeItem('vfc_en_cours'); }catch(e){}
   const zone=$('finLiens'); zone.innerHTML='';
   let pdfBlob=null, pdfNom='rapport_'+ex.qui+'_'+ex.stamp+'.pdf';
-  try{ const doc=VFCRapport.creerRapport(etat,new Date()); pdfBlob=doc.output('blob'); }catch(err){ console.error('rapport',err); }
+  try{ const doc=VFCRapport.creerRapport(etat,new Date(),undefined,R&&R.lignes.length?R:null); pdfBlob=doc.output('blob'); }catch(err){ console.error('rapport',err); }
   if(pdfBlob){
     const bp=document.createElement('button'); bp.className='lien gros'; bp.textContent='📄 Rapport PDF de la séance';
     bp.onclick=()=>{
@@ -575,7 +620,7 @@ async function terminer(){
     if(navigator.canShare({files:fichiers})){ const s=document.createElement('button'); s.className='lien gros'; s.textContent='Partager les fichiers de la séance';
       s.onclick=()=>navigator.share({files:fichiers,title:'Séance VFC'}).catch(()=>{}); zone.insertBefore(s,zone.firstChild); }
   }
-  $('finTxt').textContent='Durée : '+(etat.hist.length?Math.round(etat.hist[etat.hist.length-1][0]/60):0)+' min. Enregistrez les fichiers ci-dessous (dossier Téléchargements) pour pouvoir me les transmettre. Ils sont aussi gardés dans ce téléphone jusqu\'à la prochaine séance.';
+  $('finTxt').textContent=(R?R.texte+' ':'')+'Durée : '+(etat.hist.length?Math.round(etat.hist[etat.hist.length-1][0]/60):0)+' min. Enregistrez les fichiers ci-dessous (dossier Téléchargements) pour pouvoir me les transmettre. Ils sont aussi gardés dans ce téléphone jusqu\'à la prochaine séance.';
   $('fin').style.display='flex';
 }
 $('btnNouvelle').onclick=()=>location.reload();
@@ -602,10 +647,11 @@ function anim(){
     else{s=0.5+0.5*Math.cos(Math.PI*(t-ti)/te); phase='exp'; txt='Expirez lentement · '+Math.ceil(T-t);}
     cer.style.transform='scale('+(0.45+0.55*s)+')';
     $('consigne').textContent=txt;
+    const mc=$('miniCercle'); if(mc){ mc.style.transform='scale('+(0.45+0.55*s)+')'; $('miniConsigne').textContent=txt; }
     if(osc&&AC){ try{ osc.frequency.setTargetAtTime(220+110*s,AC.currentTime,0.05);
       gain.gain.setTargetAtTime(0.015+0.085*s,AC.currentTime,0.08);}catch(e){} }
     if(phase!==phasePrec){ phasePrec=phase; if($('chkVoix').checked) parler(phase==='ins'?'Inspirez':'Expirez'); }
-  } else { $('consigne').textContent='Guide respiratoire'; phasePrec=''; }
+  } else { $('consigne').textContent='Guide respiratoire'; phasePrec=''; const mc=$('miniCercle'); if(mc){ mc.style.transform='scale(.45)'; $('miniConsigne').textContent=''; } }
   requestAnimationFrame(anim);
 }
 anim();

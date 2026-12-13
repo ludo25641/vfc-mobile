@@ -50,7 +50,8 @@
     if (o.legende) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...COUL.gris); doc.text(o.legende, x + w, y - 2.5, { align: 'right' }); }
   }
 
-  function creerRapport(etat, date, jsPDFClasse) {
+  function creerRapport(etat, date, jsPDFClasse, resonance) {
+    const TOTAL = resonance ? 4 : 3;
     const JS = jsPDFClasse || (root.jspdf && root.jspdf.jsPDF);
     const doc = new JS({ unit: 'mm', format: 'a4' });
     const P = etat.profil || {}, hist = etat.hist;
@@ -201,7 +202,7 @@
     doc.setFontSize(8); doc.setTextColor(...COUL.gris);
     const pied = (num) => { doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(...COUL.gris);
       doc.text('Repère de bien-être issu d\'une ceinture Polar H10, sans valeur de diagnostic ni avis médical. Les valeurs de référence d\'âge sont indicatives.', L, 289);
-      doc.text('Page ' + num + '/3', 195, 289, { align: 'right' }); };
+      doc.text('Page ' + num + '/' + TOTAL, 195, 289, { align: 'right' }); };
     pied(1);
     doc.addPage();
     doc.setFillColor(40, 130, 80); doc.rect(0, 0, 210, 14, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
@@ -260,10 +261,92 @@
       const dx = doc.getTextWidth(t + ' : '); doc.setFont('helvetica', 'normal'); const sp = doc.splitTextToSize(d, W - dx); doc.text(sp[0], L + dx, ty);
       const reste = doc.splitTextToSize(sp.slice(1).join(' '), W); if (sp.length > 1) { doc.text(reste, L, ty + 4.4); ty += 4.4 * reste.length; } ty += 6.5; });
     pied(3);
+    if (resonance) pageResonance(doc, resonance, P.nom, 4, TOTAL);
     return doc;
 
   }
 
+
+
+  // ===== Test de fréquence de résonance =====
+  // etapes : [{cpm, t0, t1}] (secondes depuis le début de séance). On écarte la 1re minute de chaque étape.
+  const cp = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',');
+  function resultatResonance(etat, etapes) {
+    const V = root.VFC, SK = 60;
+    const segRR = (a, b) => { const r = []; for (let i = 0; i < etat.t.length; i++) if (etat.t[i] >= a && etat.t[i] <= b) r.push(etat.rr[i]); return r; };
+    const lignes = etapes.map(e => {
+      const seg = segRR(e.t0 + SK, e.t1), base = { cpm: e.cpm, dur: Math.max(0, e.t1 - e.t0 - SK) };
+      if (!V || seg.length < 40 || base.dur < 60) return Object.assign(base, { ok: false, raison: 'étape trop courte' });
+      // seuil large : une forte oscillation respiratoire est un signal, pas un artefact (le pic isolé reste corrigé)
+      const c = V.corrigerArtefacts(seg, 0.35), o = c ? V.analyseOscillation(c.rr) : null, ind = V.indicateursSegment(seg, 4.0, 0.35);
+      if (!c || !o || !ind) return Object.assign(base, { ok: false, raison: 'signal insuffisant' });
+      const r = Object.assign(base, { amp: o.amp, coh: 100 * o.coh, resp: o.resp, lf: ind.lf, sdnn: ind.sdnn, rmssd: ind.rmssd, fc: ind.fc, corr: c.pct });
+      if (r.corr > 10) { r.ok = false; r.raison = 'trop de battements corrigés'; }
+      else if (r.coh < 50) { r.ok = false; r.raison = 'synchronisation faible'; }
+      else if (Math.abs(r.resp - r.cpm) > 1.0) { r.ok = false; r.raison = 'respiration différente du guide'; }
+      else r.ok = true;
+      return r;
+    });
+    const v = lignes.filter(l => l.ok);
+    let retenu = null, plage = null, texte;
+    if (v.length) {
+      const best = v.reduce((p, q) => q.amp > p.amp ? q : p);
+      retenu = best.cpm;
+      const proches = v.filter(l => l.amp >= 0.9 * best.amp).map(l => l.cpm);
+      plage = [Math.min(...proches), Math.max(...proches)];
+      texte = plage[0] === plage[1] ? 'Rythme retenu : ' + cp(retenu) + ' cycles par minute.'
+        : 'Rythme retenu : ' + cp(retenu) + ' cycles par minute (plateau entre ' + cp(plage[0]) + ' et ' + cp(plage[1]) + ' : écart de moins de 10 % en amplitude).';
+    } else if (!lignes.length) texte = 'Test interrompu avant la fin de la première étape : pas de résultat.';
+    else texte = 'Résultat non concluant : aucune étape n\'a réuni un signal propre, une bonne synchronisation et une respiration conforme au guide.';
+    return { lignes, retenu, plage, texte, valides: v.length };
+  }
+
+  function pageResonance(doc, res, nom, num, total) {
+    doc.addPage();
+    doc.setFillColor(40, 130, 80); doc.rect(0, 0, 210, 14, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
+    doc.text('Test de fréquence de résonance – ' + (nom || ''), 15, 9);
+    const L = 15, W = 180;
+    // conclusion
+    doc.setFillColor(res.retenu !== null ? 230 : 250, res.retenu !== null ? 242 : 236, res.retenu !== null ? 233 : 225); doc.roundedRect(L, 22, W, 16, 2, 2, 'F');
+    doc.setTextColor(...COUL.texte); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+    const sp = doc.splitTextToSize(res.texte, W - 8); doc.text(sp, L + 4, 29);
+    // histogramme
+    const gx = L + 8, gy = 58, gw = W - 8, gh = 62, n = res.lignes.length;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text('Amplitude de l\'oscillation de la FC selon le rythme (bpm, crête à crête)', gx, gy - 4);
+    doc.setDrawColor(...COUL.grille); doc.setLineWidth(0.2); doc.rect(gx, gy, gw, gh);
+    const mx = Math.max(1, ...res.lignes.filter(l => l.amp).map(l => l.amp)) * 1.15;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...COUL.gris);
+    const brut = mx / 4, mag = Math.pow(10, Math.floor(Math.log10(brut))), rr0 = brut / mag, pas = (rr0 <= 1 ? 1 : rr0 <= 2 ? 2 : rr0 <= 5 ? 5 : 10) * mag;
+    for (let v = 0; v <= mx; v += pas) { const yy = gy + gh - v / mx * gh; doc.setDrawColor(...COUL.grille); doc.line(gx, yy, gx + gw, yy); doc.text(f0(v), gx - 1.5, yy + 1, { align: 'right' }); }
+    const bw = gw / n;
+    res.lignes.forEach((l, i) => {
+      const x0 = gx + i * bw + bw * 0.18, w0 = bw * 0.64, h0 = l.amp ? l.amp / mx * gh : 0;
+      const best = res.retenu !== null && l.cpm === res.retenu, dans = res.plage && l.ok && l.cpm >= res.plage[0] && l.cpm <= res.plage[1];
+      if (l.amp) { doc.setFillColor(...(best ? [30, 130, 70] : l.ok ? (dans ? [120, 190, 140] : [150, 190, 215]) : [205, 205, 200])); doc.rect(x0, gy + gh - h0, w0, h0, 'F'); }
+      doc.setTextColor(...COUL.texte); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text(cp(l.cpm), gx + i * bw + bw / 2, gy + gh + 5, { align: 'center' });
+      if (l.amp) { doc.setFontSize(8); doc.text(f1(l.amp), gx + i * bw + bw / 2, gy + gh - h0 - 1.5, { align: 'center' }); }
+    });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...COUL.gris); doc.text('cycles par minute (barres grises : étape écartée)', gx + gw / 2, gy + gh + 10, { align: 'center' });
+    // tableau
+    let y = gy + gh + 20; const cx = [L + 2, L + 24, L + 52, L + 80, L + 108, L + 132, L + 154];
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...COUL.gris);
+    ['Rythme', 'Oscillation', 'LF (ms2)', 'Synchro', 'Respiration', 'RMSSD', 'Statut'].forEach((t, i) => doc.text(t, cx[i], y));
+    res.lignes.forEach((l, i) => { y += 6.4; if (i % 2 === 0) { doc.setFillColor(246, 246, 242); doc.rect(L, y - 4.4, W, 6.4, 'F'); }
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...COUL.texte);
+      doc.setFont('helvetica', 'bold'); doc.text(cp(l.cpm) + ' /min', cx[0], y); doc.setFont('helvetica', 'normal');
+      doc.text(l.amp ? f1(l.amp) + ' bpm' : '–', cx[1], y); doc.text(l.lf != null ? f0(l.lf) : '–', cx[2], y); doc.text(l.coh != null ? f0(l.coh) + ' %' : '–', cx[3], y);
+      doc.text(l.resp != null ? f1(l.resp) + ' /min' : '–', cx[4], y); doc.text(l.rmssd != null ? f1(l.rmssd) + ' ms' : '–', cx[5], y);
+      doc.setTextColor(...(l.ok ? [40, 120, 70] : [170, 70, 30])); doc.text(l.ok ? (res.retenu === l.cpm ? 'retenu' : 'valide') : l.raison, cx[6], y); });
+    y += 12; doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...COUL.texte); doc.text('Comment lire ce test', L, y); y += 6; doc.setFontSize(9);
+    [['Principe', 'chacun a un rythme de respiration où la fréquence cardiaque oscille le plus. Le test fait respirer à cinq rythmes successifs, de 6,5 à 4,5 cycles par minute, 3 minutes chacun ; la première minute de chaque étape est écartée.'],
+     ['Critère', 'on retient le rythme à la plus grande amplitude, parmi les étapes où la respiration a bien suivi le guide, où la synchronisation atteint 50 % et où moins de 10 % des battements ont été corrigés.'],
+     ['Limites', 'les rythmes voisins diffèrent peu : lisez le résultat à 0,5 cycle près. Il varie d\'un jour à l\'autre et la fatigue en fin de test joue. Refaites-le un autre jour avant de vous y fier. Repère de pratique, sans valeur médicale.']
+    ].forEach(([t, d]) => { doc.setFont('helvetica', 'bold'); doc.setTextColor(...COUL.texte); doc.text(t + ' : ', L, y);
+      const dx = doc.getTextWidth(t + ' : '); doc.setFont('helvetica', 'normal'); const s2 = doc.splitTextToSize(d, W - dx); doc.text(s2[0], L + dx, y);
+      const reste = doc.splitTextToSize(s2.slice(1).join(' '), W); if (s2.length > 1) { doc.text(reste, L, y + 4.4); y += 4.4 * reste.length; } y += 6.5; });
+    doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(...COUL.gris);
+    doc.text('Repère de bien-être issu d\'une ceinture Polar H10, sans valeur de diagnostic ni avis médical.', L, 289); doc.text('Page ' + num + '/' + total, 195, 289, { align: 'right' });
+  }
 
   // ===== Résumé compact d'une séance (pour l'historique) =====
   function resumeSeance(etat, date, type, extra) {
@@ -342,5 +425,5 @@
     return doc;
   }
 
-  root.VFCRapport = { creerRapport, resumeSeance, creerRapportEvolution };
+  root.VFCRapport = { creerRapport, resumeSeance, creerRapportEvolution, resultatResonance };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -115,10 +115,10 @@
 
   // ------------------------------------------------------------------ indicateurs détaillés d'un segment (rapport)
   // rr : intervalles bruts (ms). Renvoie temps domaine (moyenne, SDNN, RMSSD, pNN50) et fréquences (LF, HF, LF/HF, pic).
-  function indicateursSegment(rrBrut, fs = 4.0) {
+  function indicateursSegment(rrBrut, fs = 4.0, seuil = 0.20) {
     const n0 = rrBrut.length;
     if (n0 < 20) return null;
-    const c = corrigerArtefacts(rrBrut);
+    const c = corrigerArtefacts(rrBrut, seuil);
     if (!c) return null;
     const rr = c.rr, n = rr.length;
     const moy = mean(rr);
