@@ -1,0 +1,170 @@
+/* Rapport PDF d'une séance (jsPDF). Les graphiques sont tracés en vectoriel à partir de l'historique. */
+(function (root) {
+  'use strict';
+  const COUL = { fc: [190, 60, 30], rm: [40, 120, 70], amp: [110, 70, 190], syn: [30, 110, 180],
+                 grille: [225, 225, 220], texte: [40, 40, 40], gris: [110, 110, 110], ref: [90, 90, 90], exo: [225, 238, 255] };
+  const NIV = { net: ['Apaisement net', [30, 150, 80]], probable: ['Apaisement probable', [110, 190, 120]],
+                progres: ['En progression', [240, 190, 70]], non: ['Pas encore', [200, 200, 195]] };
+
+  const med = a => { const v = a.filter(x => x !== null && !Number.isNaN(x)).sort((p, q) => p - q);
+    if (!v.length) return null; const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+  const moy = a => { const v = a.filter(x => x !== null && !Number.isNaN(x)); return v.length ? v.reduce((p, q) => p + q, 0) / v.length : null; };
+  const f1 = x => x === null || x === undefined ? '–' : (Math.round(x * 10) / 10).toString().replace('.', ',');
+  const f0 = x => x === null || x === undefined ? '–' : Math.round(x).toString();
+  const dur = s => s === null || s === undefined ? '–' : (s >= 90 ? Math.floor(s / 60) + ' min ' + Math.round(s % 60) + ' s' : Math.round(s) + ' s');
+
+  function graphique(doc, x, y, w, h, titre, serie, o) {
+    // serie : [[t_s, valeur|null]...]. o : {coul, ref, bande:[bas,haut], seuil, exo, unite, min, max}
+    const pts = serie.filter(p => p[1] !== null && !Number.isNaN(p[1]));
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...COUL.texte); doc.text(titre, x, y - 2.5);
+    doc.setDrawColor(...COUL.grille); doc.setLineWidth(0.2); doc.rect(x, y, w, h);
+    if (pts.length < 2) { doc.setFont('helvetica', 'italic'); doc.setFontSize(9); doc.setTextColor(...COUL.gris);
+      doc.text('Pas assez de données', x + 3, y + h / 2); return; }
+    const tmax = serie.length ? serie[serie.length - 1][0] : 1;
+    let vals = pts.map(p => p[1]); if (o.ref != null) vals.push(o.ref); if (o.bande) vals.push(...o.bande); if (o.seuil != null) vals.push(o.seuil);
+    let lo = o.min != null ? o.min : Math.min(...vals), hi = o.max != null ? o.max : Math.max(...vals);
+    if (hi - lo < 1) { hi += 0.5; lo -= 0.5; }
+    const pad = (hi - lo) * 0.08; if (o.min == null) lo -= pad; if (o.max == null) hi += pad;
+    const X = t => x + (t / tmax) * w, Y = v => y + h - ((v - lo) / (hi - lo)) * h;
+    (o.exo || []).forEach(([a, b]) => { const t2 = b === null ? tmax : b; doc.setFillColor(...COUL.exo);
+      doc.rect(X(a), y, Math.max(0.5, X(t2) - X(a)), h, 'F'); });
+    if (o.bande) { doc.setFillColor(238, 238, 234); const y1 = Y(Math.min(hi, o.bande[1])), y2 = Y(Math.max(lo, o.bande[0]));
+      doc.rect(x, y1, w, Math.max(0, y2 - y1), 'F'); }
+    doc.setDrawColor(...COUL.grille); doc.rect(x, y, w, h);
+    // graduations Y
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...COUL.gris);
+    const brut = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log10(brut))), r = brut / mag;
+    const pasY = (r <= 1 ? 1 : r <= 2 ? 2 : r <= 5 ? 5 : 10) * mag;
+    for (let v = Math.ceil(lo / pasY) * pasY; v <= hi + 1e-9; v += pasY) { doc.setDrawColor(...COUL.grille); doc.line(x, Y(v), x + w, Y(v));
+      doc.text(f0(v), x - 1.5, Y(v) + 1, { align: 'right' }); }
+    // graduations X (minutes)
+    const pas = tmax > 1200 ? 300 : tmax > 480 ? 120 : tmax > 180 ? 60 : 30;
+    for (let t = 0; t <= tmax; t += pas) doc.text(t >= 60 ? Math.round(t / 60) + ' min' : t + ' s', X(t), y + h + 3.5, { align: t === 0 ? 'left' : 'center' });
+    if (o.ref != null) { doc.setDrawColor(...COUL.ref); doc.setLineDashPattern([1.2, 1.2], 0); doc.setLineWidth(0.3); doc.line(x, Y(o.ref), x + w, Y(o.ref)); doc.setLineDashPattern([], 0); }
+    if (o.seuil != null) { doc.setDrawColor(...COUL.ref); doc.setLineDashPattern([0.8, 1.6], 0); doc.setLineWidth(0.3); doc.line(x, Y(o.seuil), x + w, Y(o.seuil)); doc.setLineDashPattern([], 0); }
+    doc.setDrawColor(...o.coul); doc.setLineWidth(0.5);
+    let prec = null;
+    serie.forEach(p => { if (p[1] === null || Number.isNaN(p[1])) { prec = null; return; }
+      if (prec) doc.line(X(prec[0]), Y(prec[1]), X(p[0]), Y(p[1])); prec = p; });
+    doc.setLineWidth(0.2);
+    if (o.legende) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...COUL.gris); doc.text(o.legende, x + w, y - 2.5, { align: 'right' }); }
+  }
+
+  function creerRapport(etat, date, jsPDFClasse) {
+    const JS = jsPDFClasse || (root.jspdf && root.jspdf.jsPDF);
+    const doc = new JS({ unit: 'mm', format: 'a4' });
+    const P = etat.profil || {}, hist = etat.hist;
+    const L = 15, W = 180;
+    const dsec = hist.length ? hist[hist.length - 1][0] : 0;
+    const rm = hist.map(h => h[1]), fc = hist.map(h => h[2]), am = hist.map(h => h[3]), co = hist.map(h => h[4] === null ? null : 100 * h[4]);
+    const jug = hist.map(h => h[5]).filter(n => NIV[n]);
+    const pct = n => jug.length ? 100 * jug.filter(v => v === n).length / jug.length : null;
+    const pad2 = n => String(n).padStart(2, '0');
+    const dTxt = pad2(date.getDate()) + '/' + pad2(date.getMonth() + 1) + '/' + date.getFullYear() + ' à ' + pad2(date.getHours()) + ':' + pad2(date.getMinutes());
+    const sexe = { femme: 'femme', homme: 'homme' }[P.sexe] || '';
+    const exo = (etat.exo_periodes || []).map(p => [p[0], p[1]]);
+    const tExo = exo.reduce((s, p) => s + ((p[1] === null ? dsec : p[1]) - p[0]), 0);
+
+    // ---- en-tête
+    doc.setFillColor(40, 130, 80); doc.rect(0, 0, 210, 24, 'F');
+    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.text('Rapport de séance – variabilité cardiaque', L, 12);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+    doc.text((P.nom || '') + (P.age ? ', ' + P.age + ' ans' : '') + (sexe ? ', ' + sexe : '') + '  ·  ' + dTxt + '  ·  durée ' + dur(dsec), L, 19);
+    let y = 34;
+
+    // ---- chiffres clés
+    doc.setTextColor(...COUL.texte); doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text('Chiffres clés', L, y); y += 3;
+    const n = Math.max(1, Math.floor(rm.filter(v => v !== null).length / 4));
+    const rmV = rm.filter(v => v !== null), debut = med(rmV.slice(0, n)), fin = med(rmV.slice(-n));
+    const nor = (P.age && root.VFC && root.VFC.normeRmssd) ? root.VFC.normeRmssd(P.age, P.sexe) : null;
+    const lignes = [
+      ['Fréquence cardiaque moyenne', f0(moy(fc)) + ' bpm', 'Min – max : ' + f0(Math.min(...fc.filter(v => v !== null))) + ' – ' + f0(Math.max(...fc.filter(v => v !== null))) + ' bpm'],
+      ['RMSSD médian (tonus au repos)', f1(med(rm)) + ' ms', 'Début ' + f1(debut) + ' ms, fin ' + f1(fin) + ' ms' + (nor ? '  ·  repère ' + P.age + ' ans : ' + f0(nor.bas) + ' à ' + f0(nor.haut) + ' ms' : '')],
+      ['Oscillation avec la respiration', f1(med(am)) + ' bpm', 'Amplitude crête à crête (médiane)'],
+      ['Synchronisation avec la respiration', f0(med(co)) + ' %', 'Part du signal calée sur le rythme respiratoire (médiane)'],
+      ['Exercice respiratoire guidé', tExo > 0 ? dur(tExo) : 'non utilisé', tExo > 0 ? f0(100 * tExo / Math.max(1, dsec)) + ' % de la séance' : ''],
+    ];
+    y += 3;
+    lignes.forEach(([a, b, c], i) => {
+      if (i % 2 === 0) { doc.setFillColor(246, 246, 242); doc.rect(L, y - 4.2, W, 8.6, 'F'); }
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...COUL.texte); doc.text(a, L + 2, y + 0.5);
+      doc.setFont('helvetica', 'bold'); doc.text(b, L + 72, y + 0.5);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...COUL.gris); doc.text(c, L + 100, y + 0.5);
+      y += 8.6;
+    });
+    y += 5;
+
+    // ---- bilan du bandeau
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...COUL.texte); doc.text('Bilan de la séance', L, y); y += 5;
+    if (jug.length) {
+      let x0 = L; const ordre = ['net', 'probable', 'progres', 'non'];
+      // frise chronologique
+      const tmax = Math.max(1, dsec);
+      hist.forEach((h, i) => { if (!NIV[h[5]]) return; const t1 = h[0], t0 = i ? hist[i - 1][0] : 0;
+        doc.setFillColor(...NIV[h[5]][1]); doc.rect(L + W * t0 / tmax, y, Math.max(0.3, W * (t1 - t0) / tmax), 6, 'F'); });
+      doc.setDrawColor(...COUL.grille); doc.rect(L, y, W, 6);
+      y += 10;
+      doc.setFontSize(9);
+      ordre.forEach(k => { doc.setFillColor(...NIV[k][1]); doc.rect(x0, y - 2.8, 3.5, 3.5, 'F'); doc.setFont('helvetica', 'normal'); doc.setTextColor(...COUL.texte);
+        const t = NIV[k][0] + ' ' + f0(pct(k)) + ' %'; doc.text(t, x0 + 5, y); x0 += 5 + doc.getTextWidth(t) + 7; });
+      y += 7;
+    } else { doc.setFont('helvetica', 'italic'); doc.setFontSize(9); doc.setTextColor(...COUL.gris); doc.text('Séance trop courte pour être jugée (calibrage non terminé).', L, y + 2); y += 9; }
+
+    // ---- référence
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...COUL.texte);
+    if (etat.ref !== null && etat.ref !== undefined) {
+      const rtxt = 'Référence personnelle (calibrage) : RMSSD ' + f0(etat.ref) + ' ms, FC ' + f0(etat.ref_hr) + ' bpm' + (etat.ref_amp != null ? ', oscillation ' + f1(etat.ref_amp) + ' bpm' : '') + '.';
+      doc.text(doc.splitTextToSize(rtxt, W), L, y); y += 5;
+      const fiable = etat.ref_fiable === false;
+      doc.setTextColor(...(fiable ? [170, 70, 30] : [40, 120, 70]));
+      const ftxt = fiable ? 'Référence à interpréter avec prudence : ' + (etat.ref_raisons || []).join(' ; ') + '.' : 'Référence jugée fiable (signal stable pendant le calibrage).' +
+        ((etat.ref_raisons || []).length ? ' À noter : ' + etat.ref_raisons.join(' ; ') + '.' : '');
+      const sp = doc.splitTextToSize(ftxt, W); doc.text(sp, L, y); y += 4.6 * sp.length + 2;
+    } else { doc.text('Pas de référence (calibrage non terminé) : le bilan ci-dessus n\'est pas disponible.', L, y); y += 7; }
+
+    // ---- récupérations
+    const rcs = etat.toutes_recups ? etat.toutes_recups() : [];
+    if (rcs.length) {
+      doc.setTextColor(...COUL.texte); doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text('Récupération après effort', L, y + 2); y += 8;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
+      rcs.forEach((r, i) => { if (!r) return;
+        const t = (rcs.length > 1 ? (i + 1) + '. ' : '') + 'Pic ' + f0(r.fc_pic) + ' bpm · −20 bpm en ' + dur(r.t20) + ' · retour à la FC de référence : ' + dur(r.t_ref) + ' · retour du RMSSD : ' + dur(r.t_rm) + ' (respiration ' + r.mode + ')';
+        const sp = doc.splitTextToSize(t, W); doc.text(sp, L, y); y += 4.6 * sp.length + 1; });
+      y += 2;
+    }
+
+
+    // ---- guide de lecture
+    y = Math.max(y + 4, 175);
+    doc.setTextColor(...COUL.texte); doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text('Comment lire ce rapport', L, y); y += 6;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+    [['RMSSD', 'mesure la variabilité du rythme du cœur d\'un battement à l\'autre (en ms). Plus il est élevé au repos, plus le système nerveux parasympathique (le « frein » du cœur) est actif.'],
+     ['Oscillation et synchronisation', 'quand la respiration est lente et régulière (environ 6 cycles par minute), la fréquence cardiaque monte et descend au même rythme : l\'oscillation en mesure l\'amplitude, la synchronisation la part du signal calée sur la respiration.'],
+     ['Bilan', 'l\'apaisement est jugé par rapport à la référence personnelle prise en début de séance : RMSSD (ou oscillation en mode exercice) au moins 20 à 30 % au-dessus, synchronisation au moins 50 %, FC au moins 2 bpm sous la référence. Trois signaux = net, deux = probable, un = en progression.'],
+     ['Limites', 'une séance isole peu de choses : la référence dépend de l\'état au début, et un contact imparfait de la ceinture peut fausser quelques secondes. Comparez plutôt plusieurs séances.']
+    ].forEach(([t, d]) => { doc.setFont('helvetica', 'bold'); doc.text(t + ' : ', L, y);
+      const dx = doc.getTextWidth(t + ' : '); doc.setFont('helvetica', 'normal');
+      const sp = doc.splitTextToSize(d, W - dx); doc.text(sp[0], L + dx, y);
+      const reste = doc.splitTextToSize(sp.slice(1).join(' '), W); if (sp.length > 1) { doc.text(reste, L, y + 4.4); y += 4.4 * reste.length; } y += 6.5; });
+
+    // ---- page 2 : graphiques
+    doc.setFontSize(8); doc.setTextColor(...COUL.gris);
+    const pied = (num) => { doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(...COUL.gris);
+      doc.text('Repère de bien-être issu d\'une ceinture Polar H10, sans valeur de diagnostic ni avis médical. Les valeurs de référence d\'âge sont indicatives.', L, 289);
+      doc.text('Page ' + num + '/2', 195, 289, { align: 'right' }); };
+    pied(1);
+    doc.addPage();
+    doc.setFillColor(40, 130, 80); doc.rect(0, 0, 210, 14, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
+    doc.text('Évolution pendant la séance – ' + (P.nom || ''), L, 9);
+    const lg = tExo > 0 ? 'zone bleue : exercice guidé' : '';
+    let gy = 30; const gh = 48, gap = 16, gx = L + 6, gw = W - 6;
+    graphique(doc, gx, gy, gw, gh, 'Fréquence cardiaque (bpm)', hist.map(h => [h[0], h[2]]), { coul: COUL.fc, ref: etat.ref_hr, exo, legende: (etat.ref_hr != null ? 'pointillés : référence · ' : '') + lg }); gy += gh + gap;
+    graphique(doc, gx, gy, gw, gh, 'RMSSD glissant sur 60 s (ms)', hist.map(h => [h[0], h[1]]), { coul: COUL.rm, ref: etat.ref, bande: nor ? [nor.bas, nor.haut] : null, exo, legende: (nor ? 'zone grise : repère de l\'âge · ' : '') + (etat.ref != null ? 'pointillés : référence' : '') }); gy += gh + gap;
+    graphique(doc, gx, gy, gw, gh, 'Oscillation de la FC avec la respiration (bpm, crête à crête)', hist.map(h => [h[0], h[3]]), { coul: COUL.amp, ref: etat.ref_amp, exo, min: 0, legende: etat.ref_amp != null ? 'pointillés : référence' : '' }); gy += gh + gap;
+    graphique(doc, gx, gy, gw, gh, 'Synchronisation avec le rythme respiratoire (%)', hist.map(h => [h[0], h[4] === null ? null : 100 * h[4]]), { coul: COUL.syn, seuil: 50, exo, min: 0, max: 100, legende: 'pointillés : seuil de 50 %' });
+    pied(2);
+    return doc;
+  }
+
+  root.VFCRapport = { creerRapport };
+})(typeof window !== 'undefined' ? window : globalThis);

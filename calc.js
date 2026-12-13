@@ -207,7 +207,7 @@
       this.profil = null; this.demarre = false;
       this.exercice = false;
       this.flags = { M: [], S: [], F: [] };
-      this.hist = [];
+      this.hist = []; this.exo_periodes = [];
       this.hr_lisse = [];
       this.rc_etat = 'repos'; this.rc = null; this.recups = [];
       this.cyc_guide = 6.0; this.coh_raw = []; this.coh_niv = 0;
@@ -241,7 +241,14 @@
 
     definir_mode(exercice, cyc = null) {
       if (cyc !== null && cyc >= 3.0 && cyc <= 12.0) this.cyc_guide = cyc;
-      if (exercice !== this.exercice) { this.exercice = exercice; this.flags.M = []; }
+      if (exercice !== this.exercice) {
+        this.exercice = exercice; this.flags.M = [];
+        if (this.t0 !== null && this.t0 !== undefined) {
+          const t = this.horloge() - this.t0;
+          if (exercice) this.exo_periodes.push([t, null]);
+          else if (this.exo_periodes.length && this.exo_periodes[this.exo_periodes.length - 1][1] === null) this.exo_periodes[this.exo_periodes.length - 1][1] = t;
+        }
+      }
     }
 
     _criteres() {
@@ -254,7 +261,7 @@
       return [M, S, F];
     }
 
-    demarrer(profil) { this.profil = profil; this.t0 = this.horloge(); this.hist = []; this.demarre = true; }
+    demarrer(profil) { this.profil = profil; this.t0 = this.horloge(); this.hist = []; this.exo_periodes = []; this.demarre = true; }
 
     _verdict() {
       const stables = {};

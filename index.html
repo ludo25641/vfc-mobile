@@ -163,6 +163,8 @@
 </p>
 
 <script src="calc.js"></script>
+<script src="jspdf.min.js"></script>
+<script src="rapport.js"></script>
 <script>
 const etat=new VFC.Etat(90,60); etat.statut='Non connecté';
 const COUL={calme:'#2e9e5b',stable:'#3a7bd5',active:'#e07b1f',calibrage:'#8a8f98',attente:'#8a8f98'};
@@ -476,6 +478,20 @@ async function terminer(){
   let lignes=[]; try{ lignes=JSON.parse(localStorage.getItem('vfc_seances')||'[]'); }catch(e){}
   lignes.push(ex.ligne); try{ localStorage.setItem('vfc_seances',JSON.stringify(lignes)); localStorage.removeItem('vfc_en_cours'); }catch(e){}
   const zone=$('finLiens'); zone.innerHTML='';
+  let pdfBlob=null, pdfNom='rapport_'+ex.qui+'_'+ex.stamp+'.pdf';
+  try{ const doc=VFCRapport.creerRapport(etat,new Date()); pdfBlob=doc.output('blob'); }catch(err){ console.error('rapport',err); }
+  if(pdfBlob){
+    const bp=document.createElement('button'); bp.className='lien gros'; bp.textContent='📄 Rapport PDF de la séance';
+    bp.onclick=()=>{
+      const pf=new File([pdfBlob],pdfNom,{type:'application/pdf'});
+      if(navigator.canShare&&navigator.canShare({files:[pf]})){ navigator.share({files:[pf],title:'Rapport de séance'}).catch(()=>{}); }
+      else { const u=URL.createObjectURL(pdfBlob), a=document.createElement('a'); a.href=u; a.download=pdfNom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); }
+    };
+    zone.appendChild(bp);
+    const bd=document.createElement('button'); bd.className='lien'; bd.textContent='⬇ Enregistrer le PDF (Téléchargements)';
+    bd.onclick=()=>{ const u=URL.createObjectURL(pdfBlob), a=document.createElement('a'); a.href=u; a.download=pdfNom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); };
+    zone.appendChild(bd);
+  }
   const f1=telecharger('rr_'+ex.qui+'_'+ex.stamp+'.csv',ex.rrTxt), f2=telecharger('historique_'+ex.qui+'_'+ex.stamp+'.csv',ex.hTxt),
         f3=telecharger('seances_direct.csv','﻿'+VFC.ENTETE_SEANCES+'\n'+lignes.join('\n')+'\n');
   [f1,f2,f3].forEach(a=>{ const b=document.createElement('button'); b.className='lien'; b.textContent=a.textContent; b.onclick=()=>a.click(); zone.appendChild(b); });
