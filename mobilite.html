@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mobilité – douleur et amplitude</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f4f3ef">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{--bg:#f4f3ef;--card:#fff;--txt:#1f2328;--mut:#6b7280;--line:#e3e1da;--vert:#2e9e5b}
+  *{box-sizing:border-box} body{margin:0 auto;background:var(--bg);color:var(--txt);font-family:system-ui,"Segoe UI",Roboto,sans-serif;padding:16px;max-width:640px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  h1{font-size:20px;margin:0} h2{font-size:17px;margin:0 0 8px} h3{font-size:15px;margin:14px 0 6px}
+  a.retour{font-size:14px;color:#1d6b3d;text-decoration:none;padding:6px 12px;border-radius:99px;background:#dff3e6}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+  label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
+  input,select{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#fff}
+  button{font:inherit;font-size:15px;padding:10px 16px;border-radius:9px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+  button.gros{width:100%;font-size:17px;font-weight:700;padding:13px;margin-top:14px;background:var(--vert);color:#fff;border-color:var(--vert)}
+  .note{font-size:13px;color:var(--mut);line-height:1.45;margin:6px 0}
+  .ligne{display:flex;gap:8px;align-items:center}
+  .attente{border-top:1px solid var(--line);padding:12px 0}
+  .attente:first-of-type{border-top:0}
+  .ok{color:#1d6b3d;font-weight:600} .ko{color:#8a5a14}
+  .rangee{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  canvas{width:100%;height:130px;display:block;margin:4px 0}
+</style></head><body>
+<header><h1>🦴 Mobilité</h1><a class="retour" href="index.html">← Cohérence cardiaque</a></header>
+<p class="note">Journal de la douleur et de l'amplitude d'un mouvement, avant et après le travail de respiration. Les valeurs sont saisies à la main. Si la personne a fait une séance de cohérence cardiaque entre les deux, elle est retrouvée automatiquement et ses chiffres cardiaques s'ajoutent.</p>
+
+<div class="card" id="cNouv">
+  <h2>Nouvelle mesure : avant</h2>
+  <label for="nNom">Personne</label><input id="nNom" list="lNoms" type="text" maxlength="30" autocomplete="off" placeholder="prénom"><datalist id="lNoms"></datalist>
+  <label for="nMouv">Mouvement testé</label><input id="nMouv" list="lMouv" type="text" maxlength="60" autocomplete="off" placeholder="ex. élévation de l'épaule droite"><datalist id="lMouv"></datalist>
+  <label for="nDouleur">Douleur ressentie (0 = aucune, 10 = maximale)</label>
+  <select id="nDouleur"><option value="">non noté</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
+  <label for="nAmp">Amplitude du mouvement</label>
+  <div class="ligne"><input id="nAmp" type="number" inputmode="decimal" step="any" placeholder="ex. 110"><select id="nUnite" style="width:120px"><option value="°">degrés</option><option value="cm">cm</option></select></div>
+  <div id="nErr" class="note ko"></div>
+  <button id="nOk" class="gros">Enregistrer l'avant</button>
+</div>
+
+<div class="card" id="cAttente" style="display:none">
+  <h2>En attente de l'après</h2>
+  <p class="note">Faites maintenant la séance de respiration (page Cohérence cardiaque), puis revenez ici refaire le même test.</p>
+  <div id="lAttente"></div>
+</div>
+
+<div class="card" id="cResultat" style="display:none"></div>
+
+<div class="card">
+  <h2>Historique</h2>
+  <div id="hPers"></div>
+  <div id="hDetail"></div>
+  <div class="btns">
+    <button id="hExport">⬇ Sauvegarder</button>
+    <button id="hImport">⬆ Restaurer</button><input type="file" id="hFile" accept=".json,application/json" style="display:none">
+  </div>
+  <p class="note">Les mesures sont gardées dans ce téléphone (navigateur). Faites une sauvegarde de temps en temps : si vous effacez les données du navigateur ou changez de téléphone, elles sont perdues.</p>
+</div>
+
+<script src="jspdf.min.js"></script>
+<script src="mobilite.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const CLE='vfc_mobilite';
+function lire(){ try{ return JSON.parse(localStorage.getItem(CLE)||'[]'); }catch(e){ return []; } }
+function ecrire(l){ try{ localStorage.setItem(CLE,JSON.stringify(l)); return true; }catch(e){ return false; } }
+function histCoeur(){ try{ return JSON.parse(localStorage.getItem('vfc_historique')||'[]'); }catch(e){ return []; } }
+const jj=d=>{const x=new Date(d); return String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0');};
+const hhmm=d=>{const x=new Date(d); return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0');};
+const val=(x)=>x===''||x==null?null:parseFloat(x);
+const f1=x=>(Math.round(x*10)/10).toString().replace('.',',');
+
+function partager(blob,nom){
+  const pf=new File([blob],nom,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[pf]})){ navigator.share({files:[pf],title:nom}).catch(()=>{}); return; }
+  const u=URL.createObjectURL(blob), a=document.createElement('a'); a.href=u; a.download=nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000);
+}
+function pdf(fn,nom){ try{ partager(fn().output('blob'),nom); }catch(e){ console.error(e); alert('Impossible de créer le PDF.'); } }
+
+function remplirListes(){
+  const noms=new Set(), mv=new Set();
+  try{ Object.keys(JSON.parse(localStorage.getItem('vfc_profils')||'{}')).forEach(n=>noms.add(n)); }catch(e){}
+  lire().forEach(r=>{ noms.add(r.nom); mv.add(r.mouv); });
+  $('lNoms').innerHTML=[...noms].sort().map(n=>'<option value="'+n.replace(/"/g,'&quot;')+'">').join('');
+  $('lMouv').innerHTML=[...mv].sort().map(n=>'<option value="'+String(n).replace(/"/g,'&quot;')+'">').join('');
+}
+
+$('nOk').onclick=()=>{
+  const nom=$('nNom').value.trim(), mouv=$('nMouv').value.trim();
+  if(!nom||!mouv){ $('nErr').textContent='Indiquez la personne et le mouvement testé.'; return; }
+  $('nErr').textContent='';
+  const l=lire(); l.push({id:Date.now(),nom,mouv,unite:$('nUnite').value,tAvant:new Date().toISOString(),avant:{douleur:val($('nDouleur').value),amp:val($('nAmp').value)},tApres:null,apres:null,cardio:null});
+  ecrire(l); $('nDouleur').value=''; $('nAmp').value=''; $('cResultat').style.display='none'; tout();
+  $('cAttente').scrollIntoView({behavior:'smooth'});
+};
+
+function resumeAvant(r){ const a=r.avant||{}; return [a.douleur!=null?'douleur '+a.douleur:null,a.amp!=null?'amplitude '+a.amp+' '+r.unite:null].filter(Boolean).join(' · ')||'rien noté'; }
+function dessinerAttente(){
+  const ouv=lire().filter(r=>!r.apres), z=$('lAttente'); z.innerHTML='';
+  $('cAttente').style.display=ouv.length?'block':'none';
+  ouv.slice().reverse().forEach(r=>{
+    const d=document.createElement('div'); d.className='attente';
+    const trouve=VFCMobilite.rechercherCardio(r,histCoeur(),new Date().toISOString());
+    d.innerHTML='<b>'+r.nom+'</b> · '+r.mouv+'<br><span class="note">avant à '+hhmm(r.tAvant)+' ('+jj(r.tAvant)+') : '+resumeAvant(r)+'</span><br>'+
+      (trouve?'<span class="ok">✔ Séance de respiration trouvée ('+hhmm(trouve.date)+')</span>':'<span class="note">Aucune séance de respiration enregistrée depuis l\'avant.</span>')+
+      '<label>Douleur après (0 à 10)</label><select class="aD"><option value="">non noté</option>'+[0,1,2,3,4,5,6,7,8,9,10].map(i=>'<option>'+i+'</option>').join('')+'</select>'+
+      '<label>Amplitude après ('+r.unite+')</label><input class="aA" type="number" inputmode="decimal" step="any">';
+    const b=document.createElement('div'); b.className='btns';
+    const ok=document.createElement('button'); ok.className='gros'; ok.style.marginTop='8px'; ok.textContent='Enregistrer l\'après'; ok.onclick=()=>terminer(r.id,d.querySelector('.aD').value,d.querySelector('.aA').value);
+    const an=document.createElement('button'); an.textContent='Annuler cette mesure'; an.onclick=()=>{ if(confirm('Annuler cette mesure ?')){ ecrire(lire().filter(q=>q.id!==r.id)); tout(); } };
+    d.appendChild(ok); b.appendChild(an); d.appendChild(b); z.appendChild(d);
+  });
+}
+function terminer(id,dou,amp){
+  const l=lire(), r=l.find(q=>q.id===id); if(!r) return;
+  r.tApres=new Date().toISOString(); r.apres={douleur:val(dou),amp:val(amp)}; r.cardio=VFCMobilite.rechercherCardio(r,histCoeur(),r.tApres);
+  ecrire(l); montrerResultat(r); tout();
+}
+function montrerResultat(r){
+  const v=VFCMobilite.variations(r), z=$('cResultat'); z.style.display='block';
+  const signe=(x,u)=>x==null?'non comparable':(x>0?'+':x<0?'-':'')+f1(Math.abs(x))+' '+u;
+  z.innerHTML='<h2>Mesure enregistrée</h2><p><b>'+r.nom+'</b> · '+r.mouv+'</p>'+
+    '<div class="rangee"><span>Douleur</span><b>'+signe(v.douleur,'pt')+'</b></div>'+
+    '<div class="rangee"><span>Amplitude</span><b>'+signe(v.amp,r.unite)+'</b></div>'+
+    '<div class="rangee"><span>RMSSD (ceinture)</span><b>'+signe(v.rm,'ms')+'</b></div>'+
+    '<div class="rangee"><span>Fréquence cardiaque (ceinture)</span><b>'+signe(v.fc,'bpm')+'</b></div>'+
+    (r.cardio?(r.cardio.avant?'<p class="note ok">Séance de respiration associée : '+jj(r.cardio.date)+' à '+hhmm(r.cardio.date)+'.</p>':'<p class="note ko">Séance de respiration trouvée, mais sans phases avant et après : pas de comparaison cardiaque.</p>'):'<p class="note">Aucune séance de respiration associée.</p>');
+  const b=document.createElement('button'); b.className='gros'; b.textContent='📄 Rapport PDF de cette mesure'; b.onclick=()=>pdf(()=>VFCMobilite.rapportSeance(r),'mobilite_'+r.nom+'_'+r.tAvant.slice(0,10)+'.pdf'); z.appendChild(b);
+  z.scrollIntoView({behavior:'smooth'});
+}
+
+function trace(cv,pts,coul,titre){
+  const dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; cv.width=W*dpr; cv.height=H*dpr;
+  const c=cv.getContext('2d'); c.scale(dpr,dpr); c.clearRect(0,0,W,H);
+  c.fillStyle='#374151'; c.font='bold 13px system-ui'; c.fillText(titre,4,14);
+  const v=pts.filter(p=>p.v!=null&&!isNaN(p.v)); if(!v.length){ c.fillStyle='#6b7280'; c.font='12px system-ui'; c.fillText('Pas encore de donnée',8,H/2+10); return; }
+  let lo=Math.min(0,...v.map(p=>p.v)), hi=Math.max(0,...v.map(p=>p.v)); if(hi-lo<1){hi+=1;lo-=1;} const pad=(hi-lo)*0.2; lo-=pad; hi+=pad;
+  const g={l:34,r:18,t:24,b:20}, X=i=>pts.length===1?g.l+(W-g.l-g.r)/2:g.l+(W-g.l-g.r)*i/(pts.length-1), Y=y=>H-g.b-(y-lo)/(hi-lo)*(H-g.t-g.b);
+  c.strokeStyle='#e5e7eb'; c.fillStyle='#6b7280'; c.font='10px system-ui'; c.lineWidth=1;
+  for(let k=0;k<=3;k++){ const y=lo+(hi-lo)*k/3; c.beginPath(); c.moveTo(g.l,Y(y)); c.lineTo(W-g.r,Y(y)); c.stroke(); c.fillText(Math.round(y*10)/10,2,Y(y)+3); }
+  c.strokeStyle='#9ca3af'; c.setLineDash([4,4]); c.beginPath(); c.moveTo(g.l,Y(0)); c.lineTo(W-g.r,Y(0)); c.stroke(); c.setLineDash([]);
+  c.strokeStyle=coul; c.lineWidth=2; c.beginPath(); let d=false;
+  pts.forEach((p,i)=>{ if(p.v==null||isNaN(p.v)) return; if(!d){c.moveTo(X(i),Y(p.v)); d=true;} else c.lineTo(X(i),Y(p.v)); }); c.stroke();
+  pts.forEach((p,i)=>{ if(p.v==null||isNaN(p.v)) return; c.beginPath(); c.arc(X(i),Y(p.v),4,0,7); c.fillStyle=coul; c.fill(); });
+  c.fillStyle='#6b7280'; c.textAlign='center'; pts.forEach((p,i)=>{ if(pts.length<=7||i%Math.ceil(pts.length/7)===0) c.fillText(p.lab,X(i),H-4); }); c.textAlign='left';
+}
+function affichePersonne(nom){
+  const h=lire().filter(r=>r.nom===nom&&r.apres).sort((a,b)=>a.tAvant<b.tAvant?-1:1), z=$('hDetail'); z.innerHTML='';
+  const t=document.createElement('h3'); t.textContent=nom+' · '+h.length+' mesure'+(h.length>1?'s':''); z.appendChild(t);
+  [['Douleur : après moins avant (sur 10)','#a04bb0',r=>VFCMobilite.variations(r).douleur],['Amplitude : après moins avant','#c27a12',r=>VFCMobilite.variations(r).amp],['RMSSD : après moins avant (ms), ceinture','#2e7d4f',r=>VFCMobilite.variations(r).rm]].forEach(([titre,coul,f])=>{
+    const cv=document.createElement('canvas'); z.appendChild(cv); requestAnimationFrame(()=>trace(cv,h.map(r=>({v:f(r),lab:jj(r.tAvant)})),coul,titre)); });
+  h.slice().reverse().forEach(r=>{
+    const v=VFCMobilite.variations(r), row=document.createElement('div'); row.className='rangee';
+    const t2=[v.douleur!=null?'douleur '+(v.douleur>0?'+':'')+v.douleur:null,v.amp!=null?'amplitude '+(v.amp>0?'+':'')+f1(v.amp)+' '+r.unite:null,v.rm!=null?'RMSSD '+(v.rm>0?'+':'')+f1(v.rm)+' ms':null].filter(Boolean).join(' · ')||'–';
+    row.innerHTML='<span>'+jj(r.tAvant)+' · '+r.mouv+'<br><small class="note">'+t2+'</small></span>';
+    const bx=document.createElement('span'); bx.className='btns'; bx.style.margin='0';
+    const p=document.createElement('button'); p.textContent='PDF'; p.onclick=()=>pdf(()=>VFCMobilite.rapportSeance(r),'mobilite_'+r.nom+'_'+r.tAvant.slice(0,10)+'.pdf');
+    const s=document.createElement('button'); s.textContent='Supprimer'; s.onclick=()=>{ if(confirm('Supprimer cette mesure ?')){ ecrire(lire().filter(q=>q.id!==r.id)); tout(); } };
+    bx.appendChild(p); bx.appendChild(s); row.appendChild(bx); z.appendChild(row); });
+  const bp=document.createElement('button'); bp.className='gros'; bp.textContent='📄 Rapport d\'évolution (PDF)';
+  bp.onclick=()=>pdf(()=>VFCMobilite.rapportEvolution(nom,h),'mobilite_evolution_'+nom+'.pdf'); z.appendChild(bp);
+}
+function dessinerHisto(){
+  const l=lire().filter(r=>r.apres), noms=[...new Set(l.map(r=>r.nom))].sort(), z=$('hPers'); z.innerHTML=''; $('hDetail').innerHTML='';
+  if(!noms.length){ z.innerHTML='<p class="note">Aucune mesure terminée pour le moment.</p>'; return; }
+  noms.forEach(n=>{ const b=document.createElement('button'); b.textContent=n+' ('+l.filter(r=>r.nom===n).length+')'; b.style.margin='2px 6px 2px 0'; b.onclick=()=>affichePersonne(n); z.appendChild(b); });
+  affichePersonne(noms[0]);
+}
+function tout(){ remplirListes(); dessinerAttente(); dessinerHisto(); }
+
+$('hExport').onclick=()=>{ const blob=new Blob([JSON.stringify({vfc_mobilite:1,mesures:lire()})],{type:'application/json'}), a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='mobilite_vfc_'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); a.remove(); };
+$('hImport').onclick=()=>$('hFile').click();
+$('hFile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{ const j=JSON.parse(await f.text()); const l=lire(), ids=new Set(l.map(r=>r.id)); let n=0;
+    (j.mesures||[]).forEach(r=>{ if(r&&r.id&&r.nom&&!ids.has(r.id)){ l.push(r); n++; } }); ecrire(l); alert(n+' mesure(s) ajoutée(s).'); tout(); }catch(err){ alert('Fichier non reconnu.'); } e.target.value=''; };
+tout();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>

@@ -42,3 +42,13 @@ APPLI MOBILE - Variabilité cardiaque en direct (Polar H10, Android)
  - Ne pas lancer le programme PC en même temps (la ceinture n'accepte qu'une connexion).
  - Pas de suivi de nuit sur téléphone : il reste sur le PC.
  - Premier test avec une vraie ceinture à faire : non testé ici.
+
+PAGE MOBILITE (separee de la respiration)
+   Bouton « Page Mobilité » sur l'écran de départ (ou mobilite.html). La page respiration reste inchangée.
+   1. Personne, mouvement testé, douleur (0 à 10) et amplitude : « Enregistrer l'avant ».
+   2. Faire la séance de cohérence cardiaque sur l'autre page, comme d'habitude.
+   3. Revenir sur la page Mobilité : douleur et amplitude après, « Enregistrer l'après ».
+   Si la personne a fait une séance de respiration entre l'avant et l'après, elle est retrouvée toute seule
+   et son RMSSD et sa fréquence cardiaque (avant/après) s'ajoutent. Sans séance : douleur et amplitude seules.
+   Historique par personne (3 courbes de variation), rapport PDF d'une mesure et d'évolution, sauvegarde JSON.
+   Douleur et amplitude sont saisies à la main : la ceinture ne mesure pas la tension musculaire.
