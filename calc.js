@@ -212,7 +212,7 @@
       this.rc_etat = 'repos'; this.rc = null; this.recups = [];
       this.cyc_guide = 6.0; this.coh_raw = []; this.coh_niv = 0;
       this.calib_cible = calib; this.calib_ext = 0;
-      this.ref_fiable = null; this.ref_raisons = []; this.calib_msg = null;
+      this.ref_fiable = null; this.ref_raisons = []; this.calib_msg = null; this.ref_affinee = false; this.ref_note = null;
       this.install_dur = 120.0; this.install_etat = null;
       this.install_debut = null; this.install_blocs = []; this.install_buf = []; this.install_avert = null;
     }
@@ -232,7 +232,7 @@
       this.ref_amp = null; this.calib_amps = [];
       this.ref_hr = null; this.calib_hrs = [];
       this.calib_cible = this.calib; this.calib_ext = 0;
-      this.ref_fiable = null; this.ref_raisons = []; this.calib_msg = null;
+      this.ref_fiable = null; this.ref_raisons = []; this.calib_msg = null; this.ref_affinee = false; this.ref_note = null;
       this.install_etat = null; this.install_dur = Math.min(this.install_dur, 30.0);
       this.install_debut = null; this.install_blocs = []; this.install_buf = []; this.install_avert = null;
       this.flags = { M: [], S: [], F: [] };
@@ -243,12 +243,40 @@
       if (cyc !== null && cyc >= 3.0 && cyc <= 12.0) this.cyc_guide = cyc;
       if (exercice !== this.exercice) {
         this.exercice = exercice; this.flags.M = [];
+        if (exercice) this._affiner_reference();
         if (this.t0 !== null && this.t0 !== undefined) {
           const t = this.horloge() - this.t0;
           if (exercice) this.exo_periodes.push([t, null]);
           else if (this.exo_periodes.length && this.exo_periodes[this.exo_periodes.length - 1][1] === null) this.exo_periodes[this.exo_periodes.length - 1][1] = t;
         }
       }
+    }
+
+
+    // ---- référence affinée au lancement de l'exercice : la minute la plus calme d'avant ----
+    _affiner_reference() {
+      if (this.ref === null || this.ref_imposee || this.ref_affinee || this.t0 === null) return;
+      const L = 30;
+      const h = this.hist.filter(x => x[1] !== null && x[2] !== null);
+      if (h.length < L + 15) return;
+      let meilleur = null;
+      for (let i = 0; i + L <= h.length; i++) {
+        const bloc = h.slice(i, i + L), hrs = bloc.map(b => b[2]);
+        const tiers = [0, 10, 20].map(k => mean(hrs.slice(k, k + 10)));
+        if (Math.max(...tiers) - Math.min(...tiers) > Etat.SEUIL_INSTALL) continue;
+        const m = mean(hrs);
+        if (meilleur === null || m < meilleur[0]) meilleur = [m, bloc];
+      }
+      if (meilleur === null) return;
+      const bloc = meilleur[1];
+      const amps = bloc.map(b => b[3]).filter(a => a !== null && !Number.isNaN(a));
+      const ancien = [this.ref, this.ref_hr];
+      this.ref = median(bloc.map(b => b[1]));
+      this.ref_hr = median(bloc.map(b => b[2]));
+      if (amps.length) this.ref_amp = median(amps);
+      this.ref_affinee = true;
+      this.ref_note = 'Référence affinée au lancement de l\'exercice : minute la plus calme d\'avant (FC ' + Math.round(this.ref_hr) +
+        ' bpm, RMSSD ' + Math.round(this.ref) + ' ms ; provisoire : ' + Math.round(ancien[1] || 0) + ' bpm, ' + Math.round(ancien[0]) + ' ms).';
     }
 
     _criteres() {
@@ -505,7 +533,7 @@
                    restant: ins ? Math.max(0, this.install_dur - (now - this.install_debut)) : null,
                    stable: this.install_blocs.length === 3 &&
                            Math.max(...this.install_blocs) - Math.min(...this.install_blocs) <= Etat.SEUIL_INSTALL },
-        ref_fiable: this.ref_fiable, ref_raisons: this.ref_raisons.slice(), calib_msg: this.calib_msg,
+        ref_note: this.ref_note, ref_fiable: this.ref_fiable, ref_raisons: this.ref_raisons.slice(), calib_msg: this.calib_msg,
         recup: { etat: this.rc_etat,
                  en_cours: (this.rc_etat === 'effort' || this.rc_etat === 'recup') ? this._resume_recup(this.rc) : null,
                  ecoule: (this.rc && this.rc_etat === 'recup') ? Math.round(tmax - this.rc.t_pic) : null,

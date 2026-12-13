@@ -329,7 +329,7 @@ async function maj(){
     if(niv==='calibrage'&&d.calib_msg)ri='⏳ '+d.calib_msg;
     else if(d.ref_fiable===false)ri='⚠ Référence peu fiable : '+d.ref_raisons.join(' ; ')+'. Le bandeau est à interpréter avec prudence : cliquez « Recalibrer la référence » (assis, immobile, respiration normale, exercice arrêté).';
     else if(d.ref_fiable===true)ri=d.ref_raisons.length?('✓ Référence stable, mais '+d.ref_raisons.join(' ; ')+' : à surveiller.'):'✓ Référence fiable';
-    $('refInfo').textContent=ri;
+    $('refInfo').textContent=ri+(d.ref_note?' '+d.ref_note:'');
     $('bTitre').textContent=titre; $('bSous').textContent=sous;
     document.title=(niv==='net'?'● ':niv==='probable'?'◐ ':'')+'Variabilité cardiaque en direct';
     const val={

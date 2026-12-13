@@ -164,6 +164,7 @@
     if (etat.ref !== null && etat.ref !== undefined) {
       const rtxt = 'Référence personnelle (calibrage) : RMSSD ' + f0(etat.ref) + ' ms, FC ' + f0(etat.ref_hr) + ' bpm' + (etat.ref_amp != null ? ', oscillation ' + f1(etat.ref_amp) + ' bpm' : '') + '.';
       doc.text(doc.splitTextToSize(rtxt, W), L, y); y += 5;
+      if (etat.ref_note) { doc.setTextColor(...COUL.gris); doc.setFontSize(8.5); const sn = doc.splitTextToSize(etat.ref_note, W); doc.text(sn, L, y); y += 4.2 * sn.length + 1; doc.setFontSize(9.5); doc.setTextColor(...COUL.texte); }
       const fiable = etat.ref_fiable === false;
       doc.setTextColor(...(fiable ? [170, 70, 30] : [40, 120, 70]));
       const ftxt = fiable ? 'Référence à interpréter avec prudence : ' + (etat.ref_raisons || []).join(' ; ') + '.' : 'Référence jugée fiable (signal stable pendant le calibrage).' +
