@@ -58,3 +58,11 @@ GUIDE RESPIRATOIRE (jauge ou piste)
 - Par defaut : une jauge verticale qui monte a l'inspiration et descend a l'expiration, avec le mot (Inspirez / Expirez) et les secondes restantes.
 - Option "Piste avec le coeur en direct" (menu "Affichage du guide") : la courbe a suivre defile vers la gauche, on voit venir les phases ; la courbe orange est la frequence cardiaque en direct.
 - Le choix est memorise sur le telephone.
+
+SEANCE REHAB (45 min, un seul client)
+   Page Mobilité > « Ouvrir la séance guidée » (fichiers seance.html, seance.js, seance_ui.js).
+   Accueil, mobilité avant, retour au calme 3 min, repos 1 (3 min), respiration guidée ou repos calme (5 min),
+   repos 2 (3 min), mobilisation, activation, intégration, bilan. La ceinture n'est utilisée que jusqu'au repos 2.
+   On compare le RMSSD et la FC du repos 1 et du repos 2 (pas la phase guidée).
+   Séances gardées dans le téléphone ; incluses dans « Sauvegarder » de la page Mobilité.
+   Guide : jauge (ou piste) pour le client ; bouton « Vue praticien » pour suivre son cœur en direct.

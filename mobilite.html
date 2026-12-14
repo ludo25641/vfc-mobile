@@ -28,6 +28,12 @@
 <header><h1>🦴 Mobilité</h1><a class="retour" href="index.html">← Cohérence cardiaque</a></header>
 <p class="note">Journal de la douleur et de l'amplitude d'un mouvement, avant et après le travail de respiration. Les valeurs sont saisies à la main. Si la personne a fait une séance de cohérence cardiaque entre les deux, elle est retrouvée automatiquement et ses chiffres cardiaques s'ajoutent.</p>
 
+<div class="card">
+  <h2>Séance rehab individuelle (45 min)</h2>
+  <p class="note">Déroulé guidé : mesures de mobilité, repos et respiration avec la Polar H10, mouvement, bilan et rapport.</p>
+  <button class="gros" style="margin-top:6px" onclick="location.href='seance.html'">▶ Ouvrir la séance guidée</button>
+</div>
+
 <div class="card" id="cNouv">
   <h2>Nouvelle mesure : avant</h2>
   <label for="nNom">Personne</label><input id="nNom" list="lNoms" type="text" maxlength="30" autocomplete="off" placeholder="prénom"><datalist id="lNoms"></datalist>
@@ -66,6 +72,7 @@ const $=id=>document.getElementById(id);
 const CLE='vfc_mobilite';
 function lire(){ try{ return JSON.parse(localStorage.getItem(CLE)||'[]'); }catch(e){ return []; } }
 function ecrire(l){ try{ localStorage.setItem(CLE,JSON.stringify(l)); return true; }catch(e){ return false; } }
+function lireRehab(){ try{ return JSON.parse(localStorage.getItem('vfc_seances_rehab')||'[]'); }catch(e){ return []; } }
 function histCoeur(){ try{ return JSON.parse(localStorage.getItem('vfc_historique')||'[]'); }catch(e){ return []; } }
 const jj=d=>{const x=new Date(d); return String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0');};
 const hhmm=d=>{const x=new Date(d); return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0');};
@@ -170,11 +177,11 @@ function dessinerHisto(){
 }
 function tout(){ remplirListes(); dessinerAttente(); dessinerHisto(); }
 
-$('hExport').onclick=()=>{ const blob=new Blob([JSON.stringify({vfc_mobilite:1,mesures:lire()})],{type:'application/json'}), a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+$('hExport').onclick=()=>{ const blob=new Blob([JSON.stringify({vfc_mobilite:1,mesures:lire(),seances_rehab:lireRehab()})],{type:'application/json'}), a=document.createElement('a'); a.href=URL.createObjectURL(blob);
   a.download='mobilite_vfc_'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); a.remove(); };
 $('hImport').onclick=()=>$('hFile').click();
 $('hFile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{ const j=JSON.parse(await f.text()); const l=lire(), ids=new Set(l.map(r=>r.id)); let n=0;
-    (j.mesures||[]).forEach(r=>{ if(r&&r.id&&r.nom&&!ids.has(r.id)){ l.push(r); n++; } }); ecrire(l); alert(n+' mesure(s) ajoutée(s).'); tout(); }catch(err){ alert('Fichier non reconnu.'); } e.target.value=''; };
+    (j.mesures||[]).forEach(r=>{ if(r&&r.id&&r.nom&&!ids.has(r.id)){ l.push(r); n++; } }); ecrire(l); const r=lireRehab(), vus=new Set(r.map(s=>s.id)); let m=0; (j.seances_rehab||[]).forEach(s=>{ if(s&&s.id&&s.nom&&s.date&&s.avant&&s.apres&&!vus.has(s.id)){ r.push(s); m++; } }); localStorage.setItem('vfc_seances_rehab',JSON.stringify(r)); alert(n+' mesure(s) et '+m+' séance(s) rehab ajoutée(s).'); tout(); }catch(err){ alert('Fichier non reconnu.'); } e.target.value=''; };
 tout();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>

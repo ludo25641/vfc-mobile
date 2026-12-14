@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Séance rehab – 45 min</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f4f3ef">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{--bg:#f4f3ef;--card:#fff;--txt:#1f2328;--mut:#6b7280;--line:#e3e1da;--vert:#2e9e5b}
+  *{box-sizing:border-box} body{margin:0 auto;background:var(--bg);color:var(--txt);font-family:system-ui,"Segoe UI",Roboto,sans-serif;padding:16px;max-width:640px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  h1{font-size:20px;margin:0} h2{font-size:18px;margin:0 0 8px} h3{font-size:15px;margin:14px 0 6px}
+  a.retour{font-size:14px;color:#1d6b3d;text-decoration:none;padding:6px 12px;border-radius:99px;background:#dff3e6}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+  label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
+  input,select,textarea{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#fff}
+  input[type=checkbox]{width:auto;margin:3px 0 0;flex:none}
+  .coche{display:flex;gap:8px;align-items:flex-start;color:var(--txt)}
+  button{font:inherit;font-size:15px;padding:10px 16px;border-radius:9px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+  button.gros{width:100%;font-size:17px;font-weight:700;padding:13px;margin-top:14px;background:var(--vert);color:#fff;border-color:var(--vert)}
+  .note{font-size:13px;color:var(--mut);line-height:1.45;margin:6px 0}
+  .alerte{font-size:14px;background:#fdf1da;color:#6b4708;border-radius:10px;padding:10px 12px;line-height:1.45;margin:10px 0}
+  .deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  #ceinture{font-size:14px;margin:8px 0;font-weight:600}
+  #barre{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}
+  #prog{height:6px;border-radius:3px;background:#e5e7eb} #prog div{height:6px;border-radius:3px;background:var(--vert);width:0}
+  #barreTxt{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-bottom:4px}
+  #rythmeInfo{min-height:2.9em}
+  #chrono{font-size:56px;font-weight:800;text-align:center;margin:6px 0;font-variant-numeric:tabular-nums}
+  .vj{display:flex;align-items:center;justify-content:center;gap:22px}
+  #jauge{position:relative;width:72px;height:220px;border-radius:12px;background:#eceae3;border:1px solid var(--line);overflow:hidden;flex:none}
+  #jNiv{position:absolute;left:0;right:0;bottom:0;height:0;background:#2e9e5b}
+  #jauge i{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(0,0,0,.18)}
+  #jTxt{min-width:140px} #jPhase{font-size:28px;font-weight:700;min-height:36px} #jSec{font-size:68px;font-weight:700;line-height:1}
+  #piste{width:100%;height:220px;display:block}
+  #consigne{font-size:20px;font-weight:600;text-align:center;min-height:28px;margin-top:6px}
+  .rangee{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+  [hidden]{display:none!important}
+</style></head><body>
+<header><h1>🦴 Séance rehab</h1><a class="retour" id="retour" href="mobilite.html">← Mobilité</a></header>
+<div id="barre" hidden><div id="barreTxt"><span id="bEtape"></span><span id="bTemps"></span></div><div id="prog"><div></div></div></div>
+<div id="ceinture" hidden></div>
+
+<!-- 0. Accueil -->
+<section id="eAccueil">
+  <div class="card">
+    <h2>Accueil (0 à 5 min)</h2>
+    <label for="nom">Client</label><input id="nom" list="lNoms" type="text" maxlength="30" autocomplete="off" placeholder="prénom"><datalist id="lNoms"></datalist>
+    <div class="alerte">Avis médical d'abord si : réveil raide plus de 30 minutes, douleurs la nuit, aggravation récente ou fourmillements.</div>
+    <div class="deux">
+      <div><label for="sommeil">Sommeil (10 = très bon)</label><select id="sommeil" class="note10"></select></div>
+      <div><label for="stress">Stress (10 = maximal)</label><select id="stress" class="note10"></select></div>
+      <div><label for="douleur1">Douleur (0 à 10)</label><select id="douleur1" class="note10"></select></div>
+      <div><label for="raideur1">Raideur (0 à 10)</label><select id="raideur1" class="note10"></select></div>
+    </div>
+    <label for="fait">Exercice donné la dernière fois</label>
+    <select id="fait"><option value="">sans objet</option><option value="oui">fait</option><option value="partiel">fait en partie</option><option value="non">pas fait</option></select>
+    <label for="format">Partie centrale de la séance</label>
+    <select id="format"><option value="respiration">Respiration guidée (5 min)</option><option value="repos">Repos calme (5 min), pour comparer</option></select>
+    <div id="zRythme"><label for="rythme">Rythme (cycles par minute)</label><input id="rythme" type="number" inputmode="decimal" min="4" max="8" step="0.5" value="6">
+      <div class="note" id="rythmeInfo">Saisissez le prénom pour retrouver son rythme.</div>
+      <label for="affichage">Affichage pour le client</label>
+      <select id="affichage"><option value="jauge">Jauge (conseillé)</option><option value="piste">Piste avec son cœur en direct</option></select>
+      <label class="coche"><input type="checkbox" id="son" checked> <span>Son qui accompagne la respiration</span></label></div>
+    <label class="coche"><input type="checkbox" id="accord"> <span>Le client est d'accord pour que ses données (cœur, douleur, mesures) soient enregistrées dans ce téléphone.</span></label>
+    <div id="err" class="alerte" hidden></div>
+    <button id="btnCeinture" class="gros">Connecter la ceinture</button>
+    <button id="btnSuite" class="gros" hidden>Passer aux mesures avant</button>
+    <div class="btns"><button id="btnSans">Continuer sans ceinture</button></div>
+  </div>
+</section>
+
+<!-- 1. Mesures avant -->
+<section id="eAvant" hidden>
+  <div class="card">
+    <h2>Mobilité avant (5 à 10 min)</h2>
+    <p class="note">Mêmes consignes et même ordre à chaque séance.</p>
+    <div id="mAvant"></div>
+    <button id="btnCardio" class="gros">Allonger le client et lancer le retour au calme</button>
+  </div>
+</section>
+
+<!-- 2 à 5. Phases avec chrono -->
+<section id="ePhase" hidden>
+  <div class="card">
+    <h2 id="pTitre"></h2>
+    <p class="note" id="pConsigne"></p>
+    <div id="chrono">0:00</div>
+    <div id="zGuide" hidden>
+      <div class="vj" id="vueJauge"><div id="jauge"><div id="jNiv"></div><i style="top:25%"></i><i style="top:50%"></i><i style="top:75%"></i></div>
+        <div id="jTxt"><div id="jPhase"></div><div id="jSec"></div></div></div>
+      <canvas id="piste"></canvas>
+      <div id="consigne"></div>
+    </div>
+    <button id="btnVue" class="gros" style="background:#fff;color:#1d6b3d">👁 Vue praticien</button>
+    <div id="pErr" class="alerte" hidden></div>
+    <button id="pSuivant" class="gros" hidden></button>
+    <div class="btns"><button id="pRefaire">↺ Recommencer cette étape</button><button id="pPasser">Passer à la suite</button></div>
+  </div>
+</section>
+
+<!-- 9. Bilan -->
+<section id="eBilan" hidden>
+  <div class="card">
+    <h2>Bilan (41 à 45 min)</h2>
+    <div id="mApres"></div>
+    <div class="deux">
+      <div><label for="douleur2">Douleur (0 à 10)</label><select id="douleur2" class="note10"></select></div>
+      <div><label for="raideur2">Raideur (0 à 10)</label><select id="raideur2" class="note10"></select></div>
+    </div>
+    <label for="exercice">Exercice à faire chez lui</label><input id="exercice" type="text" maxlength="160" autocomplete="off">
+    <label for="remarques">Remarques</label><textarea id="remarques" rows="3" maxlength="600"></textarea>
+    <div id="err2" class="alerte" hidden></div>
+    <button id="btnEnregistrer" class="gros">Enregistrer la séance</button>
+  </div>
+</section>
+
+<!-- Résultat -->
+<section id="eFin" hidden><div class="card" id="resultat"></div></section>
+
+<section id="eHisto">
+  <div class="card">
+    <h2>Séances enregistrées</h2>
+    <div id="histo"></div>
+    <p class="note">Gardées dans ce téléphone. Sauvegarde et restauration : boutons en bas de la page Mobilité.</p>
+  </div>
+</section>
+
+<div class="btns"><button id="btnAbandon" hidden>Abandonner cette séance</button></div>
+
+<script src="calc.js"></script>
+<script src="jspdf.min.js"></script>
+<script src="seance.js"></script>
+<script src="seance_ui.js"></script>
+</body></html>
