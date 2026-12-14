@@ -41,9 +41,15 @@
   #detail{font-size:17px;color:var(--mut);line-height:1.6}
   #detail b{color:var(--txt)}
   .guide{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-  #zoneCercle{width:190px;height:190px;display:flex;align-items:center;justify-content:center}
-  #cercle{width:170px;height:170px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9ccfb0,#2e9e5b);
-    transform:scale(.45);opacity:.9}
+  #zoneGuide{width:100%;display:flex;justify-content:center;align-items:center;min-height:190px}
+  .vj{display:flex;align-items:center;gap:22px}
+  #jauge{position:relative;width:64px;height:180px;border-radius:12px;background:#eceae3;border:1px solid var(--line);overflow:hidden;flex:none}
+  #jNiv{position:absolute;left:0;right:0;bottom:0;height:0;background:#2e9e5b}
+  #jauge i{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(0,0,0,.18)}
+  #jPhase{font-size:26px;font-weight:700;min-height:34px}
+  #jSec{font-size:64px;font-weight:700;line-height:1;margin-top:2px}
+  #jTxt{min-width:130px;text-align:left}
+  #piste{width:100%;height:190px;display:none}
   #consigne{font-size:24px;font-weight:600;min-height:32px}
   .reglage{font-size:14px;color:var(--mut);margin-top:6px}
   .reglage input[type=number]{width:60px;padding:3px}
@@ -111,7 +117,7 @@
 </div></div>
 <header><h1>Variabilité cardiaque en direct</h1><span id="quije" class="pill"></span><span id="statut" class="pill">Connexion…</span></header>
 
-<div id="resBarre" class="card" style="display:none;margin:8px 0;position:sticky;top:0;z-index:6"><div style="display:flex;gap:12px;align-items:center"><div style="width:84px;height:84px;display:flex;align-items:center;justify-content:center;flex:none"><div id="miniCercle" style="width:80px;height:80px;border-radius:50%;background:#2e9e5b;opacity:.85;transform:scale(.45)"></div></div><div style="flex:1"><div id="resTxt"></div><div id="miniConsigne" style="font-weight:700;margin-top:4px"></div></div></div><div style="height:6px;background:#e5e7eb;border-radius:3px;margin-top:8px"><div id="resProg" style="height:6px;border-radius:3px;background:#2e9e5b;width:0"></div></div></div>
+<div id="resBarre" class="card" style="display:none;margin:8px 0;position:sticky;top:0;z-index:6"><div style="display:flex;gap:12px;align-items:center"><div style="width:30px;height:84px;flex:none;position:relative;background:#eceae3;border:1px solid #e3e1da;border-radius:8px;overflow:hidden"><div id="miniJauge" style="position:absolute;left:0;right:0;bottom:0;height:0;background:#2e9e5b"></div></div><div style="flex:1"><div id="resTxt"></div><div id="miniConsigne" style="font-weight:700;margin-top:4px"></div></div></div><div style="height:6px;background:#e5e7eb;border-radius:3px;margin-top:8px"><div id="resProg" style="height:6px;border-radius:3px;background:#2e9e5b;width:0"></div></div></div>
 <div id="banniere" class="banniere n-attente">
   <div id="bTitre">En attente…</div>
   <div id="bSous">En attente des battements de la ceinture.</div>
@@ -144,13 +150,19 @@
     <div id="detail">En attente des battements de la ceinture.</div>
   </div>
   <div class="card guide">
-    <div id="zoneCercle"><div id="cercle" style="visibility:hidden"></div></div>
+    <div id="zoneGuide">
+      <div class="vj" id="vueJauge"><div id="jauge"><div id="jNiv"></div><i style="top:25%"></i><i style="top:50%"></i><i style="top:75%"></i></div>
+        <div id="jTxt"><div id="jPhase"></div><div id="jSec"></div></div></div>
+      <canvas id="piste"></canvas>
+    </div>
     <div id="consigne">Guide respiratoire</div>
     <div class="reglage">
       Inspiration <input type="number" id="tIns" value="4" min="2" max="10" step="0.5"> s
       &nbsp; Expiration <input type="number" id="tExp" value="6" min="2" max="14" step="0.5"> s
     </div>
     <div class="reglage" id="rythme"></div>
+    <div class="reglage">Affichage du guide
+      <select id="selGuide"><option value="jauge">Jauge</option><option value="piste">Piste avec le cœur en direct</option></select></div>
   </div>
 </div>
 
@@ -454,7 +466,7 @@ function resTick(){
   const st=res.plan[res.i]; if(!st) return; const reste=st.t_fin-now;
   if(reste<=0){ resEtape(res.i+1,now); return; }
   const g=res.plan.slice(1,6), n=res.i; let txt;
-  if(st.k==='guide') txt='<b>Étape '+n+' sur 5</b> · '+st.cpm.toFixed(1).replace('.',',')+' cycles par minute · reste '+mmss(reste)+'<br><small>Suivez le cercle. Respiration abdominale, régulière, sans parler.</small>';
+  if(st.k==='guide') txt='<b>Étape '+n+' sur 5</b> · '+st.cpm.toFixed(1).replace('.',',')+' cycles par minute · reste '+mmss(reste)+'<br><small>Suivez le guide. Respiration abdominale, régulière, sans parler.</small>';
   else if(st.fin) txt='<b>Phase calme finale</b> · reste '+mmss(reste)+'<br><small>Arrêtez le guide : respirez naturellement, immobile. Le test se terminera tout seul.</small>';
   else txt='<b>Phase calme de départ</b> · reste '+mmss(reste)+'<br><small>Respiration naturelle, immobile. L\'exercice guidé démarre ensuite tout seul.</small>';
   const total=res.plan.reduce((s,p)=>s+p.d,0), fait=res.plan.slice(0,res.i).reduce((s,p)=>s+p.d,0)+(st.d-reste);
@@ -637,23 +649,68 @@ window.addEventListener('beforeunload',e=>{ if(ble.enCours){ e.preventDefault();
 })();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 
-/* ---------- guide respiratoire (cercle + son + voix) ---------- */
+/* ---------- guide respiratoire (jauge ou piste + son + voix) ---------- */
+let modeGuide='jauge';
+try{ modeGuide=localStorage.getItem('vfc_guide')==='piste'?'piste':'jauge'; }catch(e){}
+$('selGuide').value=modeGuide;
+$('selGuide').onchange=()=>{ modeGuide=$('selGuide').value; try{localStorage.setItem('vfc_guide',modeGuide);}catch(e){} };
+function niveauGuide(t,ti,te){ const T=ti+te, x=((t%T)+T)%T;
+  return x<ti ? 0.5-0.5*Math.cos(Math.PI*x/ti) : 0.5+0.5*Math.cos(Math.PI*(x-ti)/te); }
+function dessinerPiste(ti,te){
+  const cv=$('piste'), dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; if(!W||!H) return;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+  const c=cv.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0); c.clearRect(0,0,W,H);
+  const now=performance.now()/1000, PAS=5, FUT=15, xn=W*PAS/(PAS+FUT);
+  const X=u=>xn+(u-now)/(PAS+FUT)*W, Yg=v=>14+(1-v)*(H-48);
+  c.fillStyle='#6b7280'; c.font='12px system-ui,sans-serif';
+  c.strokeStyle='#e3e1da'; c.lineWidth=1; [0,0.5,1].forEach(v=>{c.beginPath();c.moveTo(0,Yg(v));c.lineTo(W,Yg(v));c.stroke();});
+  c.fillText('poumons pleins',4,Yg(1)-3); c.fillText('poumons vides',4,Yg(0)+13);
+  // cœur en direct : fréquence instantanée (FC = 60000 / RR), calée sur l'horloge d'arrivée des paquets
+  const n=etat.t.length;
+  if(n>3&&etat.dernier_paquet){
+    const dec=now-Date.now()/1000, tl=etat.t[n-1], pts=[];
+    for(let i=n-1;i>=0;i--){ const w=etat.dernier_paquet+dec-(tl-etat.t[i]); if(w<now-PAS-1) break; pts.unshift([w,60000/etat.rr[i]]); }
+    if(pts.length>2){
+      const m=pts.reduce((a,p)=>a+p[1],0)/pts.length, dev=Math.max(5,1.2*Math.max(...pts.map(p=>Math.abs(p[1]-m))));
+      const Yh=v=>14+(H-48)/2-(v-m)/dev*((H-48)/2);
+      c.strokeStyle='#e07b1f'; c.lineWidth=2; c.lineJoin='round'; c.beginPath();
+      pts.forEach((p,i)=>{const x=X(p[0]),y=Yh(p[1]); i?c.lineTo(x,y):c.moveTo(x,y);}); c.stroke();
+    }
+  }
+  // courbe guide
+  c.strokeStyle='#2e9e5b'; c.lineWidth=4; c.lineJoin='round'; c.beginPath();
+  for(let u=now-PAS;u<=now+FUT;u+=0.1){const x=X(u),y=Yg(niveauGuide(u,ti,te)); u===now-PAS?c.moveTo(x,y):c.lineTo(x,y);} c.stroke();
+  // maintenant
+  c.setLineDash([4,4]); c.strokeStyle='#6b7280'; c.lineWidth=1; c.beginPath(); c.moveTo(xn,6); c.lineTo(xn,H-22); c.stroke(); c.setLineDash([]);
+  c.fillStyle='#2e9e5b'; c.beginPath(); c.arc(xn,Yg(niveauGuide(now,ti,te)),7,0,6.283); c.fill();
+  c.fillStyle='#6b7280'; c.fillText('maintenant',Math.max(2,xn-30),H-5);
+  c.fillStyle='#2e9e5b'; c.fillText('guide',W-70,H-5); c.fillStyle='#e07b1f'; c.fillText('votre cœur',W-140,H-5);
+}
 function anim(){
-  const cer=$('cercle');
   const ti=Math.max(1,parseFloat($('tIns').value)||4), te=Math.max(1,parseFloat($('tExp').value)||6), T=ti+te;
   $('rythme').textContent='soit '+(60/T).toFixed(1)+' cycles/min · expiration '+(te/ti).toFixed(1)+' × l\'inspiration';
-  cer.style.visibility=exercice?'visible':'hidden';
+  const piste=(modeGuide==='piste');
+  $('vueJauge').style.display=piste?'none':'flex'; $('piste').style.display=piste?'block':'none';
+  const niveau=(v)=>{ $('jNiv').style.height=(v*100).toFixed(1)+'%'; };
   if(exercice){
-    const t=(performance.now()/1000)%T; let s,txt,phase;
-    if(t<ti){s=0.5-0.5*Math.cos(Math.PI*t/ti); phase='ins'; txt='Inspirez (ventre) · '+Math.ceil(ti-t);}
-    else{s=0.5+0.5*Math.cos(Math.PI*(t-ti)/te); phase='exp'; txt='Expirez lentement · '+Math.ceil(T-t);}
-    cer.style.transform='scale('+(0.45+0.55*s)+')';
-    $('consigne').textContent=txt;
-    const mc=$('miniCercle'); if(mc){ mc.style.transform='scale('+(0.45+0.55*s)+')'; $('miniConsigne').textContent=txt; }
+    const t=(performance.now()/1000)%T; let s,phase,sec;
+    if(t<ti){s=0.5-0.5*Math.cos(Math.PI*t/ti); phase='ins'; sec=Math.ceil(ti-t);}
+    else{s=0.5+0.5*Math.cos(Math.PI*(t-ti)/te); phase='exp'; sec=Math.ceil(T-t);}
+    const mot=phase==='ins'?'Inspirez':'Expirez', txt=mot+(phase==='ins'?' (ventre) · ':' lentement · ')+sec;
+    const coul=phase==='ins'?'#2e9e5b':'#3a7bd5';
+    niveau(s); $('jNiv').style.background=coul; $('jPhase').textContent=mot; $('jPhase').style.color=coul; $('jSec').textContent=sec;
+    $('consigne').style.display=piste?'block':'none'; $('consigne').textContent=txt;
+    const mj=$('miniJauge'); if(mj){ mj.style.height=(s*100).toFixed(1)+'%'; mj.style.background=coul; $('miniConsigne').textContent=txt; }
+    if(piste) dessinerPiste(ti,te);
     if(osc&&AC){ try{ osc.frequency.setTargetAtTime(220+110*s,AC.currentTime,0.05);
       gain.gain.setTargetAtTime(0.015+0.085*s,AC.currentTime,0.08);}catch(e){} }
-    if(phase!==phasePrec){ phasePrec=phase; if($('chkVoix').checked) parler(phase==='ins'?'Inspirez':'Expirez'); }
-  } else { $('consigne').textContent='Guide respiratoire'; phasePrec=''; const mc=$('miniCercle'); if(mc){ mc.style.transform='scale(.45)'; $('miniConsigne').textContent=''; } }
+    if(phase!==phasePrec){ phasePrec=phase; if($('chkVoix').checked) parler(mot); }
+  } else {
+    $('consigne').style.display='block'; $('consigne').textContent='Guide respiratoire'; phasePrec='';
+    niveau(0); $('jPhase').textContent=''; $('jSec').textContent='';
+    const mj=$('miniJauge'); if(mj){ mj.style.height='0'; $('miniConsigne').textContent=''; }
+    if(piste){ const cv=$('piste'); cv.getContext('2d').clearRect(0,0,cv.width,cv.height); }
+  }
   requestAnimationFrame(anim);
 }
 anim();

@@ -52,3 +52,9 @@ PAGE MOBILITE (separee de la respiration)
    et son RMSSD et sa fréquence cardiaque (avant/après) s'ajoutent. Sans séance : douleur et amplitude seules.
    Historique par personne (3 courbes de variation), rapport PDF d'une mesure et d'évolution, sauvegarde JSON.
    Douleur et amplitude sont saisies à la main : la ceinture ne mesure pas la tension musculaire.
+
+
+GUIDE RESPIRATOIRE (jauge ou piste)
+- Par defaut : une jauge verticale qui monte a l'inspiration et descend a l'expiration, avec le mot (Inspirez / Expirez) et les secondes restantes.
+- Option "Piste avec le coeur en direct" (menu "Affichage du guide") : la courbe a suivre defile vers la gauche, on voit venir les phases ; la courbe orange est la frequence cardiaque en direct.
+- Le choix est memorise sur le telephone.
