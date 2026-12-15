@@ -178,7 +178,7 @@ function dessinerHisto(){
 function tout(){ remplirListes(); dessinerAttente(); dessinerHisto(); }
 
 $('hExport').onclick=()=>{ const blob=new Blob([JSON.stringify({vfc_mobilite:1,mesures:lire(),seances_rehab:lireRehab()})],{type:'application/json'}), a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-  a.download='mobilite_vfc_'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); a.remove(); };
+  a.download='mobilite_vfc_'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); a.remove(); try{ localStorage.setItem('vfc_derniere_sauvegarde',String(Date.now())); }catch(e){} };
 $('hImport').onclick=()=>$('hFile').click();
 $('hFile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{ const j=JSON.parse(await f.text()); const l=lire(), ids=new Set(l.map(r=>r.id)); let n=0;
     (j.mesures||[]).forEach(r=>{ if(r&&r.id&&r.nom&&!ids.has(r.id)){ l.push(r); n++; } }); ecrire(l); const r=lireRehab(), vus=new Set(r.map(s=>s.id)); let m=0; (j.seances_rehab||[]).forEach(s=>{ if(s&&s.id&&s.nom&&s.date&&s.avant&&s.apres&&!vus.has(s.id)){ r.push(s); m++; } }); localStorage.setItem('vfc_seances_rehab',JSON.stringify(r)); alert(n+' mesure(s) et '+m+' séance(s) rehab ajoutée(s).'); tout(); }catch(err){ alert('Fichier non reconnu.'); } e.target.value=''; };

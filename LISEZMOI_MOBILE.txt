@@ -74,5 +74,6 @@ SEANCE REHAB (45 min, un seul client)
    Respiration à la maison : consigne par client (proposée à partir de la 4e séance de l'étape 1) et réponse « faite
    tous les jours / certains jours / pas du tout » à l'accueil des étapes 2 et 3. Test repère : repris d'une séance à l'autre.
    Séances gardées dans le téléphone ; incluses dans « Sauvegarder » de la page Mobilité.
+   À la fin de chaque séance : « Envoyer la sauvegarde » (mail, Drive…) ou « Télécharger sur le téléphone », avec la date de la dernière sauvegarde.
    PDF de séance : étape et numéro, FC par phase et courbe de séance. PDF d'évolution : repères M, A, I.
    Guide : jauge (ou piste) pour le client ; bouton « Vue praticien » pour suivre son cœur en direct (aussi pendant le travail).

@@ -411,7 +411,43 @@ function montrerResultat(s) {
   if (tr) rangee(z, 'FC pendant le travail', Math.round(s.fcPhases[tr].fc) + ' bpm (max ' + Math.round(s.fcPhases[tr].max) + ')');
   const p = document.createElement('p'); p.className = c.rm !== null && !c.fiable ? 'alerte' : 'note'; p.textContent = S_.lecture(s); z.appendChild(p);
   z.appendChild(bouton('📄 Rapport PDF de la séance', 'gros', () => pdf(() => S_.rapportSeance(s), 'seance_' + s.nom + '_' + s.date.slice(0, 10) + '.pdf')));
+  const h = document.createElement('h3'); h.textContent = 'Sauvegarde des données'; z.appendChild(h);
+  const info = document.createElement('p'); info.className = 'note'; info.id = 'infoSauvegarde'; z.appendChild(info); majInfoSauvegarde();
+  z.appendChild(bouton('📤 Envoyer la sauvegarde (mail, Drive…)', 'gros', envoyerSauvegarde));
+  z.appendChild(bouton('⬇ Télécharger sur le téléphone', 'gros', telechargerSauvegarde));
+  const e = document.createElement('div'); e.id = 'errSauvegarde'; e.className = 'alerte'; e.hidden = true; z.appendChild(e);
   z.appendChild(bouton('Nouvelle séance', 'gros', () => location.reload()));
+}
+/* Sauvegarde : même fichier que le bouton « Sauvegarder » de la page Mobilité (mesures + séances rehab). */
+function fichierSauvegarde(type) {
+  let mesures = []; try { mesures = JSON.parse(localStorage.getItem('vfc_mobilite') || '[]'); } catch (e) { mesures = []; }
+  return new File([JSON.stringify({ vfc_mobilite: 1, mesures, seances_rehab: lire() })], 'mobilite_vfc_' + new Date().toISOString().slice(0, 10) + '.json', { type });
+}
+function noterSauvegarde() { try { localStorage.setItem('vfc_derniere_sauvegarde', String(Date.now())); } catch (e) { /* rien */ } majInfoSauvegarde(); }
+function majInfoSauvegarde() {
+  const el = $('infoSauvegarde'); if (!el) return;
+  let d = 0; try { d = Number(localStorage.getItem('vfc_derniere_sauvegarde')) || 0; } catch (e) { d = 0; }
+  const j = Math.floor((Date.now() - d) / 86400000);
+  el.textContent = 'Les séances ne sont que dans ce téléphone. ' + (!d ? 'Aucune sauvegarde faite pour le moment.' : j <= 0 ? 'Dernière sauvegarde : aujourd\'hui.' : 'Dernière sauvegarde : il y a ' + j + ' jour' + (j > 1 ? 's' : '') + '.');
+}
+async function envoyerSauvegarde() {
+  erreur('errSauvegarde', '');
+  for (const type of ['application/json', 'text/plain']) {
+    const f = fichierSauvegarde(type);
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      try { await navigator.share({ files: [f], title: f.name }); noterSauvegarde(); }
+      catch (e) { if (!e || e.name !== 'AbortError') erreur('errSauvegarde', 'Envoi impossible. Utilisez « Télécharger sur le téléphone ».'); }
+      return;
+    }
+  }
+  erreur('errSauvegarde', 'Le partage n\'est pas disponible ici : le fichier est téléchargé à la place.');
+  telechargerSauvegarde(true);
+}
+function telechargerSauvegarde(garderMessage) {
+  if (garderMessage !== true) erreur('errSauvegarde', '');
+  const f = fichierSauvegarde('application/json'), u = URL.createObjectURL(f), a = document.createElement('a');
+  a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+  noterSauvegarde();
 }
 function dessinerHisto() {
   const z = $('histo'), l = lire(), noms = [...new Set(l.map(s => s.nom))].sort(); z.innerHTML = '';
