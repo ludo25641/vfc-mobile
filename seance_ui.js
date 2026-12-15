@@ -4,17 +4,29 @@ const $ = id => document.getElementById(id);
 const S_ = VFCSeance;
 const CLE = 'vfc_seances_rehab', CLE_EC = 'vfc_seance_rehab_en_cours';
 
-/* Phases dans l'ordre. auto : enchaîne seule (le client est allongé, personne ne touche le téléphone). */
-const PHASES = [
-  { id: 'calme', dur: 180, auto: true, titre: 'Retour au calme (10 à 13 min)', texte: 'Allongé, sans parler, respiration naturelle. Rien n\'est comparé : on efface l\'effet des tests.' },
-  { id: 'repos1', dur: 180, auto: true, titre: 'Repos 1 (13 à 16 min)', texte: 'Même position, respiration naturelle, immobile. C\'est la mesure de départ.' },
-  { id: 'central', dur: 300, auto: true, titre: 'Respiration guidée (16 à 21 min)', texte: 'Suivre le guide, sans forcer. Si la tête tourne, respirer normalement.' },
-  { id: 'repos2', dur: 180, auto: true, titre: 'Repos 2 (21 à 24 min)', texte: 'Arrêter de suivre le guide : respiration naturelle, immobile.' },
-  { id: 'mobilisation', dur: 480, titre: 'Mobilisation (24 à 32 min)', texte: 'Hanches, arrière des cuisses, haut du dos. Mouvements lents, sur l\'expiration, sans forcer.' },
-  { id: 'activation', dur: 300, titre: 'Activation (32 à 37 min)', texte: 'Contractions douces dans l\'amplitude gagnée.' },
-  { id: 'integration', dur: 240, titre: 'Intégration (37 à 41 min)', texte: 'Un geste du quotidien qui le gêne, comme ramasser un objet.' }
-];
-const CARDIO = 4; // les 4 premières phases utilisent la ceinture
+/* Phases dans l'ordre, selon l'étape. auto : enchaîne seule (le client est allongé, personne ne touche le téléphone).
+   mesure : phase de mesure du cœur (son signal compte). La ceinture reste posée pendant toute la séance. */
+function phasesPour(e) {
+  const debut = [
+    { id: 'calme', dur: 180, auto: true, mesure: true, titre: 'Retour au calme (10 à 13 min)', texte: 'Allongé, sans parler, respiration naturelle. Rien n\'est comparé : on efface l\'effet des tests.' },
+    { id: 'repos1', dur: 180, auto: e === 1, mesure: true, titre: 'Repos 1 (13 à 16 min)', texte: 'Même position, respiration naturelle, immobile. C\'est la mesure de départ.', suivant: 'Mesure de départ terminée : passer au travail' }
+  ];
+  if (e === 1) return debut.concat([
+    { id: 'central', dur: 300, auto: true, mesure: true, titre: 'Respiration guidée (16 à 21 min)', texte: 'Suivre le guide, sans forcer. Si la tête tourne, respirer normalement.' },
+    { id: 'repos2', dur: 180, mesure: true, titre: 'Repos 2 (21 à 24 min)', texte: 'Arrêter de suivre le guide : respiration naturelle, immobile.', suivant: 'Mesure terminée : passer à la mobilisation' },
+    { id: 'mobilisation', dur: 1020, titre: 'Mobilisation (24 à 41 min)', texte: 'Uniquement de la mobilisation : hanches, arrière des cuisses, haut du dos, selon le bilan. Mouvements lents, sur l\'expiration, sans forcer.', suivant: 'Passer au bilan' }
+  ]);
+  const travail = e === 2
+    ? { id: 'activation', dur: 1260, titre: 'Activation (16 à 37 min)', texte: 'Uniquement de l\'activation : contractions douces dans l\'amplitude gagnée, une zone après l\'autre.' }
+    : { id: 'integration', dur: 1260, titre: 'Intégration (16 à 37 min)', texte: 'Uniquement de l\'intégration : gestes du quotidien et mouvements globaux qui gênent le client.' };
+  travail.suivant = 'Travail terminé : retour au calme';
+  return debut.concat([travail,
+    { id: 'retour', dur: 60, auto: true, mesure: true, titre: 'Retour au calme (37 à 38 min)', texte: 'Allonger le client, respiration naturelle, sans parler.' },
+    { id: 'repos2', dur: 180, mesure: true, titre: 'Repos de fin (38 à 41 min)', texte: 'Même position qu\'au repos 1, respiration naturelle, immobile. C\'est la mesure de fin.', suivant: 'Mesure terminée : passer au bilan' }
+  ]);
+}
+let PHASES = phasesPour(1);
+const etapeChoisie = () => ({ 1: 1, 2: 2, 3: 3 }[Number($('etape').value)] || 1);
 
 let praticien = false;     // vue avec la courbe du cœur, pour Ludo
 let battements = [];       // derniers intervalles RR (ms), pour la courbe en direct
@@ -38,7 +50,7 @@ function champsMesures(zone, suffixe) {
     '<input id="' + m.cle + suffixe + '" type="text" inputmode="' + (m.min < 0 ? 'text' : 'decimal') + '" autocomplete="off">').join('');
 }
 champsMesures('mAvant', '1'); champsMesures('mApres', '2');
-const CHAMPS = ['nom', 'sommeil', 'stress', 'douleur1', 'raideur1', 'fait', 'format', 'rythme', 'affichage', 'douleur2', 'raideur2', 'exercice', 'remarques']
+const CHAMPS = ['nom', 'etape', 'numero', 'repere', 'domicile', 'consigneDom', 'sommeil', 'stress', 'douleur1', 'raideur1', 'fait', 'format', 'rythme', 'affichage', 'douleur2', 'raideur2', 'exercice', 'remarques']
   .concat(S_.MESURES.flatMap(m => [m.cle + '1', m.cle + '2']));
 const noterChamps = () => { if (!etat) return; CHAMPS.forEach(id => { etat.champs[id] = $(id).value; }); sauver(); };
 document.addEventListener('input', noterChamps);
@@ -62,7 +74,34 @@ function proposerRythme() {
 }
 try { if (localStorage.getItem('vfc_guide') === 'piste') $('affichage').value = 'piste'; } catch (e) { /* jauge */ }
 $('nom').addEventListener('input', proposerRythme);   // « input » : « change » déplaçait la page au moment d'appuyer ailleurs
-$('format').addEventListener('change', () => { $('zRythme').hidden = $('format').value === 'repos'; });
+/* Étape et numéro de séance : proposés d'après les séances déjà enregistrées de ce client. */
+let etapeTouchee = false;
+function majFormulaire() {
+  const e = etapeChoisie();
+  $('zFormat').hidden = e !== 1;
+  $('zRythme').hidden = e !== 1 || $('format').value === 'repos';
+  $('zDomicile').hidden = e === 1;
+}
+function proposerEtape() {
+  const nom = $('nom').value.trim(), h = lire().filter(s => s.nom === nom).sort((a, b) => a.date < b.date ? -1 : 1);
+  const derniere = h.filter(s => s.etape).pop();
+  if (derniere && !etapeTouchee) $('etape').value = String(S_.etapeDe(derniere));
+  const e = etapeChoisie(), deja = h.filter(s => s.etape && S_.etapeDe(s) === e);
+  $('numero').value = deja.length + 1;
+  if (derniere && derniere.repere) $('repere').value = derniere.repere;
+  let info = 'Saisissez le prénom pour retrouver l\'étape et le numéro de séance.';
+  if (nom) {
+    info = deja.length ? deja.length + ' séance' + (deja.length > 1 ? 's' : '') + ' déjà enregistrée' + (deja.length > 1 ? 's' : '') + ' en ' + S_.ETAPES[e].toLowerCase() + ' : séance n° ' + (deja.length + 1) + ' proposée.'
+      : 'Première séance de ' + S_.ETAPES[e].toLowerCase() + ' pour ' + nom + '.';
+    const c = S_.criterePassage(deja);
+    if (c) info += ' Raideur au départ : ' + c.v.map(v => Math.round(v)).join(' > ') + '. ' + (c.baisse ? 'Baisse stable sur les 2 dernières séances : passage à l\'étape suivante envisageable. À toi de décider.' : 'Pas de baisse stable pour l\'instant.');
+  }
+  $('etapeInfo').textContent = info;
+  majFormulaire(); noterChamps();
+}
+$('format').addEventListener('change', majFormulaire);
+$('etape').addEventListener('change', () => { etapeTouchee = true; proposerEtape(); });
+$('nom').addEventListener('input', proposerEtape);
 
 /* ---------- ceinture ---------- */
 function majCeinture() {
@@ -73,13 +112,28 @@ function majCeinture() {
   if (ble.connecte && frais) { el.textContent = '● Ceinture connectée · ' + ble.fc + ' bpm'; el.style.color = '#1d6b3d'; }
   else { el.textContent = '○ ' + (ble.message || 'En attente du signal de la ceinture…'); el.style.color = '#8a5a14'; }
 }
+/* Un battement isolé très éloigné des précédents (mouvement, électrode) n'entre pas dans la moyenne, le maximum ni la courbe. */
+let propres = [], rejets = 0;
+function plausible(v) {
+  if (propres.length < 5) return true;
+  const w = propres.slice(-7).sort((a, b) => a - b), med = w[w.length >> 1];
+  return Math.abs(v - med) <= 0.25 * med;
+}
 function paquet(ev) {
   const [fc, rr] = VFC.lirePaquetFC(ev.target.value);
   ble.fc = fc; ble.dernier = Date.now(); ble.n += rr.length;
   battements = battements.concat(rr.filter(v => v >= 300 && v <= 2000)).slice(-150);
-  if (etat && etat.debut && etat.phase < CARDIO && Date.now() <= etat.debut + PHASES[etat.phase].dur * 1000) {
+  if (etat && etat.debut && etat.ecran === 'ePhase') {
     const id = PHASES[etat.phase].id;
-    if (id === 'repos1' || id === 'repos2') rr.forEach(v => etat.rr[id].push(Math.round(v * 10) / 10));
+    if ((id === 'repos1' || id === 'repos2') && Date.now() <= etat.debut + PHASES[etat.phase].dur * 1000) rr.forEach(v => etat.rr[id].push(Math.round(v * 10) / 10));
+    const k = Math.floor((Date.now() - etat.depart) / 10000);
+    rr.forEach(v => {
+      if (v < 300 || v > 2000) return;
+      if (!plausible(v) && rejets < 5) { rejets++; return; }
+      rejets = 0; propres.push(v); if (propres.length > 30) propres.shift();
+      etat.tmp.push(Math.round(v));
+      const b = etat.bins[k] || (etat.bins[k] = [0, 0]); b[0] += v; b[1]++;
+    });
   }
   if (!rr.length) ble.message = 'La ceinture n\'envoie pas les intervalles : vérifiez qu\'elle est bien humidifiée.';
   if (!$('eAccueil').hidden && ble.n >= 5) $('btnSuite').hidden = false;
@@ -144,26 +198,31 @@ function montrer(id) {
   window.scrollTo(0, 0);
 }
 function nouvelleSeance() {
-  etat = { id: Date.now(), date: new Date().toISOString(), ecran: 'eAccueil', phase: 0, debut: null, rr: { repos1: [], repos2: [] }, champs: {}, ceinture: false, depart: null };
+  etat = { id: Date.now(), date: new Date().toISOString(), ecran: 'eAccueil', phase: 0, debut: null, rr: { repos1: [], repos2: [] }, champs: {}, ceinture: false, depart: null,
+    etape: 1, tmp: [], bins: {}, fc: {}, jalons: [] };
 }
 function allerAvant(avecCeinture) {
   const nom = $('nom').value.trim();
   if (!nom) { erreur('err', 'Indiquez le prénom du client.'); return; }
   if (!$('accord').checked) { erreur('err', 'Cochez l\'accord du client avant de continuer.'); return; }
-  if (!Number.isFinite(S_.lireNombre($('rythme').value, 4, 8))) { erreur('err', 'Le rythme doit être compris entre 4 et 8 cycles par minute.'); return; }
+  if (etapeChoisie() === 1 && !$('zRythme').hidden && !Number.isFinite(S_.lireNombre($('rythme').value, 4, 8))) { erreur('err', 'Le rythme doit être compris entre 4 et 8 cycles par minute.'); return; }
+  const n = S_.lireNombre($('numero').value, 1, 9);
+  if (!Number.isFinite(n) || n !== Math.round(n)) { erreur('err', 'Le numéro de séance doit être un nombre entier de 1 à 9.'); return; }
   erreur('err', '');
+  etat.etape = etapeChoisie(); PHASES = phasesPour(etat.etape);
   etat.ceinture = avecCeinture; etat.depart = Date.now(); etat.date = new Date().toISOString(); etat.ecran = 'eAvant';
   noterChamps(); ecranAllume(); ctx(); montrer('eAvant');
 }
 function lancerPhase(i) {
   const p = PHASES[i];
-  etat.phase = i; etat.ecran = 'ePhase'; etat.debut = Date.now(); etat.finie = false;
+  etat.phase = i; etat.ecran = 'ePhase'; etat.debut = Date.now(); etat.finie = false; etat.tmp = [];
   if (p.id === 'repos1' || p.id === 'repos2') etat.rr[p.id] = [];
+  etat.jalons = etat.jalons.filter(j => j[0] !== p.id && j[0] !== 'bilan'); etat.jalons.push([p.id, Math.round((Date.now() - etat.depart) / 1000)]);
   sauver(); dessinerPhase(); montrer('ePhase'); tic();
 }
 function dessinerPhase() {
   const p = PHASES[etat.phase], repos = p.id === 'central' && etat.champs.format === 'repos';
-  $('pTitre').textContent = repos ? 'Repos calme (16 à 21 min)' : p.titre;
+  $('pTitre').textContent = (repos ? 'Repos calme (16 à 21 min)' : p.titre);
   $('pConsigne').textContent = repos ? 'Allongé, respiration naturelle, sans guide. Séance de comparaison.' : p.texte;
   majVue();
   $('pSuivant').hidden = true; $('pPasser').hidden = false;
@@ -171,10 +230,24 @@ function dessinerPhase() {
 }
 function finPhase() {
   const i = etat.phase;
+  if (etat.debut && Date.now() - etat.debut < 700) return;   // double appui
   sonGuide(false);
-  if (i === CARDIO - 1) liberer();
+  if (etat.ceinture && etat.tmp.length) etat.fc[PHASES[i].id] = S_.resumeFC(etat.tmp);
   if (i + 1 < PHASES.length) lancerPhase(i + 1);
-  else { etat.ecran = 'eBilan'; etat.debut = null; sauver(); montrer('eBilan'); }
+  else {
+    etat.jalons.push(['bilan', Math.round((Date.now() - etat.depart) / 1000)]);
+    liberer(); proposerConsigne();
+    etat.ecran = 'eBilan'; etat.debut = null; sauver(); montrer('eBilan');
+  }
+}
+/* Consigne de respiration à la maison : proposée quand le client est prêt, à ajuster ou effacer. */
+function proposerConsigne() {
+  const c = $('consigneDom');
+  if (c.value.trim()) return;
+  if (etat.etape > 1 || Number($('numero').value) >= 4) {
+    c.value = '5 min par jour, à ' + String($('rythme').value).replace('.', ',') + ' cycles/min, allongé ou assis';
+    noterChamps();
+  }
 }
 const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 function tic() {
@@ -183,22 +256,23 @@ function tic() {
   const total = (Date.now() - etat.depart) / 1000;
   $('bTemps').textContent = 'séance ' + mmss(total);
   $('prog').firstElementChild.style.width = Math.min(100, total / 27) + '%';   // 45 min = 100 %
-  $('bEtape').textContent = etat.ecran === 'ePhase' ? 'étape ' + (etat.phase + 2) + ' / 9' : etat.ecran === 'eAvant' ? 'étape 1 / 9' : 'étape 9 / 9';
+  const N = PHASES.length + 2;
+  $('bEtape').textContent = (S_.ETAPES[etat.etape] || '') + ' · étape ' + (etat.ecran === 'ePhase' ? etat.phase + 2 : etat.ecran === 'eAvant' ? 1 : N) + ' / ' + N;
   if (etat.ecran !== 'ePhase' || !etat.debut) return;
   const p = PHASES[etat.phase], reste = p.dur - (Date.now() - etat.debut) / 1000;
   $('chrono').textContent = mmss(reste);
-  if (etat.ceinture && etat.phase < CARDIO && reste > 0) {
+  if (etat.ceinture && reste > 0) {
     const coupe = !ble.voulu ? 'Ceinture non connectée.' : (Date.now() - ble.dernier > 8000 ? 'Plus de signal de la ceinture : vérifiez qu\'elle est en place et humide.' : '');
     erreur('pErr', coupe);
     if (!ble.voulu && !$('btnRebrancher')) { const b = document.createElement('button'); b.id = 'btnRebrancher'; b.textContent = 'Reconnecter la ceinture'; b.onclick = () => connecter('pErr'); $('pErr').after(b); }
   } else erreur('pErr', '');
-  if ($('btnRebrancher') && (ble.voulu || etat.phase >= CARDIO)) $('btnRebrancher').remove();
+  if ($('btnRebrancher') && ble.voulu) $('btnRebrancher').remove();
   if (reste <= 0) {
     if (!etat.finie) { etat.finie = true; bip(); sauver(); }
-    if (p.auto && etat.phase < CARDIO - 1) finPhase();
+    if (p.auto) finPhase();
     else {
       sonGuide(false);
-      $('pSuivant').textContent = etat.phase === CARDIO - 1 ? 'Mesure terminée : passer à la mobilisation' : etat.phase === PHASES.length - 1 ? 'Passer au bilan' : 'Étape suivante';
+      $('pSuivant').textContent = p.suivant || 'Étape suivante';
       $('pSuivant').hidden = false; $('pPasser').hidden = true;
     }
   } else if (!p.auto) {
@@ -208,7 +282,7 @@ function tic() {
 /* Vue client : jauge (ou piste) pendant la respiration seulement. Vue praticien : piste et cœur en direct. */
 function guideActif() { return PHASES[etat.phase].id === 'central' && etat.champs.format !== 'repos'; }
 function majVue() {
-  const cardio = etat.phase < CARDIO && etat.ceinture, actif = guideActif();
+  const cardio = etat.ceinture, actif = guideActif();
   if (!cardio) praticien = false;
   $('btnVue').hidden = !cardio;
   $('btnVue').textContent = praticien ? '← Vue client' : '👁 Vue praticien (cœur en direct)';
@@ -252,6 +326,7 @@ function dessinerPiste(t, ins, T, actif) {
   c.fillStyle = '#e07b1f'; c.fillText('cœur', actif ? 48 : 4, H - 5);
   if (praticien && amplitude !== null) { c.fillStyle = '#6b7280'; c.textAlign = 'right';
     c.fillText('écart sur ' + passe + ' s : ' + Math.round(amplitude) + ' bpm', W - 4, H - 5); c.textAlign = 'left'; }
+  if (praticien && ble.fc && Date.now() - ble.dernier < 5000) { c.fillStyle = '#e07b1f'; c.font = 'bold 20px system-ui,sans-serif'; c.textAlign = 'right'; c.fillText(ble.fc + ' bpm', W - 4, 20); c.textAlign = 'left'; }
 }
 function guide() {
   requestAnimationFrame(guide);
@@ -287,7 +362,7 @@ $('btnCardio').onclick = () => {
 $('pSuivant').onclick = () => finPhase();
 $('pPasser').onclick = () => {
   const p = PHASES[etat.phase];
-  if (etat.phase < CARDIO && etat.ceinture && !confirm('Passer « ' + p.id.replace('repos', 'repos ').replace('central', 'partie centrale').replace('calme', 'retour au calme') + ' » avant la fin ? La mesure sera moins fiable.')) return;
+  if (etat.ceinture && p.mesure && !confirm('Passer « ' + p.titre.replace(/ \(.*/, '') + ' » avant la fin ? La mesure sera moins fiable.')) return;
   finPhase();
 };
 $('pRefaire').onclick = () => lancerPhase(etat.phase);
@@ -300,7 +375,10 @@ $('btnEnregistrer').onclick = () => {
   if (faux.length) { erreur('err2', 'Valeur à corriger : ' + [...new Set(faux)].join(', ')); return; }
   const c = etat.champs;
   const s = {
-    id: etat.id, date: etat.date, nom: String(c.nom || '').trim(), format: c.format === 'repos' ? 'repos' : 'respiration',
+    id: etat.id, date: etat.date, nom: String(c.nom || '').trim(), etape: etat.etape, numero: Number(c.numero) || null, repere: String(c.repere || '').trim(),
+    format: etat.etape > 1 ? 'sans' : c.format === 'repos' ? 'repos' : 'respiration',
+    domicile: etat.etape > 1 ? (c.domicile || '') : '', consigneDom: $('consigneDom').value.trim(),
+    fcPhases: etat.ceinture ? etat.fc : {}, courbe: etat.ceinture ? S_.courbeDepuisBins(etat.bins) : [], jalons: etat.ceinture ? etat.jalons : [],
     rythme: parseFloat(String(c.rythme).replace(',', '.')) || 6, fait: c.fait || '',
     avant: Object.assign({ sommeil: note('sommeil'), stress: note('stress'), douleur: note('douleur1'), raideur: note('raideur1') }, a.out),
     apres: Object.assign({ douleur: note('douleur2'), raideur: note('raideur2') }, b.out),
@@ -323,12 +401,14 @@ function pdf(fn, nom) { try { partager(fn().output('blob'), nom.replace(/[^\p{L}
 function bouton(txt, cls, action) { const b = document.createElement('button'); b.textContent = txt; if (cls) b.className = cls; b.onclick = action; return b; }
 function rangee(z, a, b) { const d = document.createElement('div'); d.className = 'rangee'; const s = document.createElement('span'), t = document.createElement('b'); s.textContent = a; t.textContent = b; d.append(s, t); z.appendChild(d); }
 function montrerResultat(s) {
-  const z = $('resultat'); z.innerHTML = '<h2>Séance enregistrée</h2>';
+  const z = $('resultat'); z.innerHTML = '<h2>Séance enregistrée' + (s.etape ? ' · ' + S_.etiquette(s) : '') + '</h2>';
   const c = S_.comparaison(s), av = s.avant, ap = s.apres;
   const ligne = (nom, x, y, u) => { if (x === null && y === null) return; rangee(z, nom, S_.f1(x) + ' > ' + S_.f1(y) + ' ' + u + (x !== null && y !== null ? '  (' + S_.signe(y - x) + ')' : '')); };
   ligne('Douleur', av.douleur, ap.douleur, ''); ligne('Raideur', av.raideur, ap.raideur, '');
   S_.MESURES.forEach(m => ligne(m.nom, av[m.cle], ap[m.cle], m.unite));
   if (s.repos1 && s.repos2) { ligne('RMSSD au repos', s.repos1.rm ?? null, s.repos2.rm ?? null, 'ms'); ligne('FC au repos', s.repos1.fc ?? null, s.repos2.fc ?? null, 'bpm'); }
+  const tr = S_.TRAVAIL.find(id => s.fcPhases && s.fcPhases[id] && s.fcPhases[id].fc);
+  if (tr) rangee(z, 'FC pendant le travail', Math.round(s.fcPhases[tr].fc) + ' bpm (max ' + Math.round(s.fcPhases[tr].max) + ')');
   const p = document.createElement('p'); p.className = c.rm !== null && !c.fiable ? 'alerte' : 'note'; p.textContent = S_.lecture(s); z.appendChild(p);
   z.appendChild(bouton('📄 Rapport PDF de la séance', 'gros', () => pdf(() => S_.rapportSeance(s), 'seance_' + s.nom + '_' + s.date.slice(0, 10) + '.pdf')));
   z.appendChild(bouton('Nouvelle séance', 'gros', () => location.reload()));
@@ -346,7 +426,7 @@ function dessinerHisto() {
       const row = document.createElement('div'); row.className = 'rangee';
       const g = document.createElement('span'), d = document.createElement('span'); d.className = 'btns'; d.style.margin = '0';
       const c = S_.comparaison(s);
-      g.textContent = S_.jj(s.date) + ' · ' + (s.format === 'repos' ? 'repos calme' : 'respiration') + ' · raideur ' + S_.f0(s.avant.raideur) + ' > ' + S_.f0(s.apres.raideur) +
+      g.textContent = S_.jj(s.date) + ' · ' + (s.etape ? S_.etiquette(s) + ' · ' : '') + (s.format === 'sans' ? 'sans respiration guidée' : s.format === 'repos' ? 'repos calme' : 'respiration') + ' · raideur ' + S_.f0(s.avant.raideur) + ' > ' + S_.f0(s.apres.raideur) +
         (c.rm !== null ? ' · RMSSD ' + S_.signe(c.rm) + ' ms' + (c.fiable ? '' : ' (peu fiable)') : '');
       d.append(bouton('PDF', '', () => pdf(() => S_.rapportSeance(s), 'seance_' + s.nom + '_' + s.date.slice(0, 10) + '.pdf')),
         bouton('Supprimer', '', () => { if (confirm('Supprimer cette séance ?')) { ecrire(lire().filter(q => q.id !== s.id)); dessinerHisto(); } }));
@@ -361,17 +441,20 @@ function dessinerHisto() {
   dessinerHisto();
   let ec = null; try { ec = JSON.parse(localStorage.getItem(CLE_EC) || 'null'); } catch (e) { ec = null; }
   if (ec && ec.depart && Date.now() - ec.depart < 3 * 3600 * 1000 && confirm('Reprendre la séance interrompue de ' + (ec.champs.nom || '?') + ' ?')) {
-    etat = ec;
+    etat = ec; etat.etape = etat.etape || 1; etat.tmp = etat.tmp || []; etat.bins = etat.bins || {}; etat.fc = etat.fc || {}; etat.jalons = etat.jalons || [];
+    PHASES = phasesPour(etat.etape);
     CHAMPS.forEach(id => { if (etat.champs[id] !== undefined) $(id).value = etat.champs[id]; });
-    $('accord').checked = true; $('zRythme').hidden = $('format').value === 'repos';
+    $('accord').checked = true; majFormulaire();
     ecranAllume();
     if (etat.ecran === 'ePhase') {
-      // Une phase avec ceinture interrompue est à recommencer : la connexion a été perdue.
-      etat.debut = null; dessinerPhase(); montrer('ePhase');
-      $('chrono').textContent = mmss(PHASES[etat.phase].dur);
-      $('pPasser').hidden = false;
-      erreur('pErr', 'Séance reprise. ' + (etat.ceinture && etat.phase < CARDIO ? 'Reconnectez la ceinture puis recommencez cette étape.' : 'Appuyez sur « Recommencer cette étape ».'));
-      if (etat.ceinture && etat.phase < CARDIO) { const b = document.createElement('button'); b.id = 'btnRebrancher'; b.textContent = 'Reconnecter la ceinture'; b.onclick = async () => { if (await connecter('pErr')) lancerPhase(etat.phase); }; $('pErr').after(b); }
+      if (PHASES[etat.phase].mesure) {
+        // Une phase de mesure interrompue est à recommencer : la connexion a été perdue.
+        etat.debut = null; dessinerPhase(); montrer('ePhase');
+        $('chrono').textContent = mmss(PHASES[etat.phase].dur);
+        $('pPasser').hidden = false;
+        erreur('pErr', 'Séance reprise. ' + (etat.ceinture ? 'Reconnectez la ceinture puis recommencez cette étape.' : 'Appuyez sur « Recommencer cette étape ».'));
+        if (etat.ceinture) { const b = document.createElement('button'); b.id = 'btnRebrancher'; b.textContent = 'Reconnecter la ceinture'; b.onclick = async () => { if (await connecter('pErr')) lancerPhase(etat.phase); }; $('pErr').after(b); }
+      } else { dessinerPhase(); montrer('ePhase'); }   // travail : le chrono continue, la ceinture se reconnecte
     } else montrer(etat.ecran);
   } else {
     oublier(); nouvelleSeance(); montrer('eAccueil');

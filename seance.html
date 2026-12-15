@@ -26,7 +26,7 @@
   #barre{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}
   #prog{height:6px;border-radius:3px;background:#e5e7eb} #prog div{height:6px;border-radius:3px;background:var(--vert);width:0}
   #barreTxt{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-bottom:4px}
-  #rythmeInfo{min-height:2.9em}
+  #rythmeInfo,#etapeInfo{min-height:2.9em}
   #chrono{font-size:56px;font-weight:800;text-align:center;margin:6px 0;font-variant-numeric:tabular-nums}
   .vj{display:flex;align-items:center;justify-content:center;gap:22px}
   #jauge{position:relative;width:72px;height:220px;border-radius:12px;background:#eceae3;border:1px solid var(--line);overflow:hidden;flex:none}
@@ -47,6 +47,12 @@
   <div class="card">
     <h2>Accueil (0 à 5 min)</h2>
     <label for="nom">Client</label><input id="nom" list="lNoms" type="text" maxlength="30" autocomplete="off" placeholder="prénom"><datalist id="lNoms"></datalist>
+    <div class="deux">
+      <div><label for="etape">Étape du programme</label><select id="etape"><option value="1">1 · Mobilisation</option><option value="2">2 · Activation</option><option value="3">3 · Intégration</option></select></div>
+      <div><label for="numero">Séance n° dans l'étape</label><input id="numero" type="number" inputmode="numeric" min="1" max="9" step="1" value="1"></div>
+    </div>
+    <div class="note" id="etapeInfo">Saisissez le prénom pour retrouver l'étape et le numéro de séance.</div>
+    <label for="repere">Test repère de ce client (le même à chaque séance)</label><input id="repere" type="text" maxlength="60" autocomplete="off" placeholder="par exemple : flexion multisegmentaire">
     <div class="alerte">Avis médical d'abord si : réveil raide plus de 30 minutes, douleurs la nuit, aggravation récente ou fourmillements.</div>
     <div class="deux">
       <div><label for="sommeil">Sommeil (10 = très bon)</label><select id="sommeil" class="note10"></select></div>
@@ -56,8 +62,10 @@
     </div>
     <label for="fait">Exercice donné la dernière fois</label>
     <select id="fait"><option value="">sans objet</option><option value="oui">fait</option><option value="partiel">fait en partie</option><option value="non">pas fait</option></select>
-    <label for="format">Partie centrale de la séance</label>
-    <select id="format"><option value="respiration">Respiration guidée (5 min)</option><option value="repos">Repos calme (5 min), pour comparer</option></select>
+    <div id="zDomicile" hidden><label for="domicile">Respiration à la maison depuis la dernière séance</label>
+      <select id="domicile"><option value="">sans objet</option><option value="tous">tous les jours</option><option value="certains">certains jours</option><option value="non">pas du tout</option></select></div>
+    <div id="zFormat"><label for="format">Partie centrale de la séance</label>
+    <select id="format"><option value="respiration">Respiration guidée (5 min)</option><option value="repos">Repos calme (5 min), pour comparer</option></select></div>
     <div id="zRythme"><label for="rythme">Rythme (cycles par minute)</label><input id="rythme" type="number" inputmode="decimal" min="4" max="8" step="0.5" value="6">
       <div class="note" id="rythmeInfo">Saisissez le prénom pour retrouver son rythme.</div>
       <label for="affichage">Affichage pour le client</label>
@@ -110,6 +118,8 @@
       <div><label for="raideur2">Raideur (0 à 10)</label><select id="raideur2" class="note10"></select></div>
     </div>
     <label for="exercice">Exercice à faire chez lui</label><input id="exercice" type="text" maxlength="160" autocomplete="off">
+    <label for="consigneDom">Respiration à la maison (consigne)</label><input id="consigneDom" type="text" maxlength="160" autocomplete="off" placeholder="laisser vide si pas encore donnée">
+    <p class="note">Proposée à partir de la 4e séance de l'étape 1 : à ajuster ou effacer. Formulée comme une aide à la détente, sans promesse.</p>
     <label for="remarques">Remarques</label><textarea id="remarques" rows="3" maxlength="600"></textarea>
     <div id="err2" class="alerte" hidden></div>
     <button id="btnEnregistrer" class="gros">Enregistrer la séance</button>
