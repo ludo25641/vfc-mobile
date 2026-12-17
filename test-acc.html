@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test accéléromètre (respiration)</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:14px;background:#f6f7f8;color:#1d2329;max-width:640px;margin:auto}
+h1{font-size:1.25rem}
+button,select{font-size:1.05rem;padding:12px;border-radius:10px;border:1px solid #b8c0c8;background:#fff;width:100%;margin:5px 0;box-sizing:border-box}
+button.go{background:#1f6f5c;color:#fff;border:0}
+button:disabled{opacity:.45}
+#consigne{font-size:1.7rem;text-align:center;min-height:2.4em;margin:12px 0}
+canvas{width:100%;height:150px;background:#fff;border-radius:10px}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:.8rem}
+td,th{border-bottom:1px solid #e3e6e9;padding:5px 3px;text-align:left}
+.aide{font-size:.9rem;color:#566}
+</style>
+</head>
+<body>
+<h1>Test : respiration vue par l'accéléromètre</h1>
+<p class="aide">Page d'essai, séparée de l'appli. Allongé sur le dos, immobile. Faire les 4 mesures sans changer la sangle de place entre les deux respirations.</p>
+<button id="connecter" class="go">Connecter la ceinture</button>
+<label><input type="checkbox" id="demo"> Mode démonstration (sans ceinture)</label>
+<div id="statut" class="aide"></div>
+<select id="place">
+  <option value="Poitrine">Boîtier sous la poitrine (place habituelle)</option>
+  <option value="Ventre">Boîtier sur le ventre</option>
+</select>
+<select id="type">
+  <option value="Thoracique">Respiration thoracique (côtes)</option>
+  <option value="Ventrale">Respiration ventrale</option>
+</select>
+<button id="mesurer" class="go" disabled>Démarrer (10 s d'installation + 60 s)</button>
+<div id="consigne"></div>
+<canvas id="courbe" width="1200" height="300"></canvas>
+<h2 style="font-size:1.05rem">Résultats</h2>
+<table><thead><tr><th>Mesure</th><th>Amplitude (mg)</th><th>Resp./min</th><th>Netteté</th><th>Battements reçus</th></tr></thead><tbody id="lignes"></tbody></table>
+<p class="aide">Amplitude : taille du mouvement respiratoire capté (1 mg = un millième de la pesanteur). Netteté : part du signal qui suit un rythme régulier ; sous 50 %, refaire la mesure. Battements reçus : sur 60 s, à comparer à votre fréquence cardiaque habituelle (beaucoup moins = mauvais contact). Les valeurs de deux placements différents ne se comparent pas directement : comparer thoracique et ventrale à la même place.</p>
+<button id="exporter" disabled>Télécharger les données brutes (CSV)</button>
+
+<script>
+const PMD='fb005c80-02e7-f387-1cad-8acd2d8df0c8', PMD_CTRL='fb005c81-02e7-f387-1cad-8acd2d8df0c8', PMD_DATA='fb005c82-02e7-f387-1cad-8acd2d8df0c8';
+const FE=25, DUREE=60, INSTAL=10;
+const $=id=>document.getElementById(id);
+let appareil=null, ctrl=null, enCours=null, direct=[], mesures=[], minuterieDemo=null, verrou=null;
+
+/* Trame accéléromètre H10 : type(1) horodatage(8) format(1) puis x,y,z en int16 (mg) */
+function lireTrame(dv){
+  if(dv.byteLength<16 || dv.getUint8(0)!==2 || dv.getUint8(9)!==1) return [];
+  const r=[];
+  for(let i=10;i+5<dv.byteLength;i+=6) r.push([dv.getInt16(i,true),dv.getInt16(i+2,true),dv.getInt16(i+4,true)]);
+  return r;
+}
+function recevoir(ech){
+  for(const e of ech){
+    direct.push(e); if(direct.length>FE*20) direct.shift();
+    if(enCours && enCours.actif) enCours.acc.push(e);
+  }
+}
+function battement(n){ if(enCours && enCours.actif) enCours.rr+=n; }
+
+function moyenneGlissante(s,n){
+  const c=[0]; for(const v of s) c.push(c[c.length-1]+v);
+  const d=n>>1;
+  return s.map((_,i)=>{const a=Math.max(0,i-d),b=Math.min(s.length,i+d+1);return (c[b]-c[a])/(b-a);});
+}
+/* Bande respiratoire : on lisse sur 1 s et on retire la dérive lente (16 s) */
+function filtrer(s){
+  const lisse=moyenneGlissante(s,FE), fond=moyenneGlissante(lisse,FE*16);
+  return lisse.map((v,i)=>v-fond[i]);
+}
+/* Axe sur lequel le mouvement est le plus ample (combinaison des 3 axes) */
+function axePrincipal(acc){
+  const f=[0,1,2].map(k=>filtrer(acc.map(e=>e[k])));
+  const C=f.map(a=>f.map(b=>a.reduce((t,v,i)=>t+v*b[i],0)/acc.length));
+  let u=[1,0.9,0.8];
+  for(let it=0;it<60;it++){
+    const w=C.map(l=>l[0]*u[0]+l[1]*u[1]+l[2]*u[2]), n=Math.hypot(...w)||1;
+    u=w.map(v=>v/n);
+  }
+  return acc.map((_,i)=>u[0]*f[0][i]+u[1]*f[1][i]+u[2]*f[2][i]);
+}
+function analyser(acc){
+  const s=axePrincipal(acc), n=s.length;
+  const total=s.reduce((t,v)=>t+v*v,0)/n;
+  let meilleur={p:0,f:0};
+  for(let f=0.05;f<=0.6;f+=0.005){
+    let a=0,b=0;
+    for(let i=0;i<n;i++){const x=2*Math.PI*f*i/FE;a+=s[i]*Math.cos(x);b+=s[i]*Math.sin(x);}
+    const p=2*(a*a+b*b)/(n*n);
+    if(p>meilleur.p) meilleur={p,f};
+  }
+  return {signal:s, amplitude:2*Math.sqrt(2*total), rythme:meilleur.f*60, nettete:total?Math.min(1,meilleur.p/total):0};
+}
+
+function tracer(s){
+  const c=$('courbe'),g=c.getContext('2d'); g.clearRect(0,0,c.width,c.height);
+  if(s.length<2) return;
+  const m=Math.max(5,...s.map(Math.abs));
+  g.beginPath(); g.lineWidth=4; g.strokeStyle='#1f6f5c';
+  s.forEach((v,i)=>{const x=i/(s.length-1)*c.width,y=c.height/2-v/m*(c.height/2-10); i?g.lineTo(x,y):g.moveTo(x,y);});
+  g.stroke();
+}
+setInterval(()=>{ if(direct.length>FE*3) tracer(axePrincipal(direct)); },500);
+
+async function connecter(){
+  if($('demo').checked){
+    clearInterval(minuterieDemo); let t=0;
+    minuterieDemo=setInterval(()=>{
+      const amp=$('type').value==='Ventrale'&&$('place').value==='Ventre'?30:8, e=[];
+      for(let i=0;i<FE/5;i++,t++) e.push([amp*Math.sin(2*Math.PI*0.1*t/FE)+2*(Math.random()-.5),2*(Math.random()-.5),1000+2*(Math.random()-.5)]);
+      recevoir(e); if(t%FE===0) battement(1);
+    },200);
+    return pret('Démonstration : données inventées.');
+  }
+  try{
+    clearInterval(minuterieDemo);
+    if(!navigator.bluetooth) throw new Error('Bluetooth indisponible : ouvrir la page dans Chrome sur Android.');
+    appareil=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}],optionalServices:[PMD]});
+    appareil.addEventListener('gattserverdisconnected',()=>{ $('statut').textContent='Ceinture déconnectée.'; $('mesurer').disabled=true; abandonner(); });
+    $('statut').textContent='Connexion…';
+    const srv=await appareil.gatt.connect();
+    const hr=await (await srv.getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement');
+    hr.addEventListener('characteristicvaluechanged',ev=>{
+      const d=ev.target.value, f=d.getUint8(0); if(!(f&16)) return;
+      let i=(f&1)?3:2; if(f&8) i+=2;
+      battement(Math.floor((d.byteLength-i)/2));
+    });
+    await hr.startNotifications();
+    const pmd=await srv.getPrimaryService(PMD);
+    ctrl=await pmd.getCharacteristic(PMD_CTRL);
+    const data=await pmd.getCharacteristic(PMD_DATA);
+    let refus=null;
+    ctrl.addEventListener('characteristicvaluechanged',ev=>{
+      const d=ev.target.value;
+      if(d.byteLength>3 && d.getUint8(0)===0xF0 && d.getUint8(1)===2 && d.getUint8(3)!==0){ refus=d.getUint8(3); $('statut').textContent='La ceinture refuse l\'accéléromètre (code '+refus+'). Retirez le capteur 1 minute puis réessayez.'; $('mesurer').disabled=true; }
+    });
+    await ctrl.startNotifications();
+    data.addEventListener('characteristicvaluechanged',ev=>recevoir(lireTrame(ev.target.value)));
+    await data.startNotifications();
+    direct=[];
+    /* démarrer ACC : 25 Hz, 16 bits, ±2 g */
+    await ctrl.writeValue(new Uint8Array([0x02,0x02,0x00,0x01,0x19,0x00,0x01,0x01,0x10,0x00,0x02,0x01,0x02,0x00]));
+    pret('Connecté : '+(appareil.name||'ceinture')+'. La courbe apparaît après quelques secondes.');
+  }catch(e){ $('statut').textContent='Échec : '+e.message; }
+}
+function pret(t){ $('statut').textContent=t; $('mesurer').disabled=false; }
+
+let horloge=null;
+function abandonner(){ clearInterval(horloge); enCours=null; $('consigne').textContent=''; if(verrou){verrou.release().catch(()=>{});verrou=null;} }
+async function mesurer(){
+  $('mesurer').disabled=true;
+  try{ verrou=await navigator.wakeLock.request('screen'); }catch(e){}
+  enCours={actif:false,acc:[],rr:0,place:$('place').value,type:$('type').value,demo:$('demo').checked};
+  const t0=Date.now();
+  horloge=setInterval(()=>{
+    const t=(Date.now()-t0)/1000;
+    if(t<INSTAL){ $('consigne').textContent='Installez-vous… '+Math.ceil(INSTAL-t); return; }
+    const u=t-INSTAL; enCours.actif=true;
+    if(u<DUREE){ $('consigne').textContent=(u%10<5?'Inspirez':'Expirez')+' · '+Math.ceil(DUREE-u)+' s'; return; }
+    terminer();
+  },200);
+}
+function terminer(){
+  const m=enCours; abandonner(); $('mesurer').disabled=false;
+  if(navigator.vibrate) navigator.vibrate(300);
+  if(m.acc.length<FE*DUREE*0.8){ $('consigne').textContent='Trop peu de données : recommencez.'; return; }
+  Object.assign(m,analyser(m.acc));
+  mesures.push(m);
+  const tr=document.createElement('tr');
+  for(const v of [(m.demo?'DÉMO · ':'')+m.place+' · '+m.type, m.amplitude.toFixed(1), m.rythme.toFixed(1), Math.round(m.nettete*100)+' %', m.rr+' bt/min']){
+    const td=document.createElement('td'); td.textContent=v; tr.appendChild(td);
+  }
+  $('lignes').appendChild(tr); $('exporter').disabled=false;
+  $('consigne').textContent='Terminé';
+}
+function exporter(){
+  const l=['mesure;emplacement;respiration;demo;echantillon;x_mg;y_mg;z_mg'];
+  mesures.forEach((m,k)=>m.acc.forEach((e,i)=>l.push([k+1,m.place,m.type,m.demo?1:0,i,...e.map(Math.round)].join(';'))));
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([l.join('\n')],{type:'text/csv'}));
+  a.download='test_accelerometre.csv'; a.click();
+}
+$('connecter').onclick=connecter; $('mesurer').onclick=mesurer; $('exporter').onclick=exporter;
+</script>
+</body>
+</html>
