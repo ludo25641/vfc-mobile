@@ -36,10 +36,21 @@ td,th{border-bottom:1px solid #e3e6e9;padding:5px 3px;text-align:left}
 <canvas id="courbe" width="1200" height="300"></canvas>
 <h2 style="font-size:1.05rem">Comparaison : par les côtes / par le ventre</h2>
 <p class="aide">Boîtier sous la poitrine, sans le déplacer. 1 minute en respirant par les côtes (courbe grise), puis 1 minute par le ventre avec une main dessus (courbe verte par-dessus). Même rythme pour les deux.</p>
+<input id="nom" placeholder="Prénom de la personne" autocomplete="off" style="font-size:1.05rem;padding:12px;border-radius:10px;border:1px solid #b8c0c8;width:100%;box-sizing:border-box;margin:5px 0">
 <button id="comparer" class="go" disabled>Lancer la comparaison</button>
 <div id="consigne2" style="font-size:1.4rem;text-align:center;margin:10px 0;min-height:2.4em"></div>
 <canvas id="superpose" width="1200" height="520" style="height:260px"></canvas>
 <div id="bilan"></div>
+<h2 style="font-size:1.05rem">Entraînement avec une zone</h2>
+<p class="aide">30 s de calibrage par le ventre, ample mais confortable, puis 2 minutes : amener le sommet de chaque inspiration dans la bande verte (60 à 100 % du calibrage). Arrêter si la tête tourne.</p>
+<button id="entrainer" class="go" disabled>Calibrer puis s'entraîner</button>
+<div id="consigne3" style="font-size:1.4rem;text-align:center;margin:10px 0;min-height:2.4em"></div>
+<canvas id="zone" width="1200" height="520" style="height:260px"></canvas>
+<div id="score"></div>
+<h2 style="font-size:1.05rem">Tableau des personnes</h2>
+<table><thead><tr><th>Nom</th><th>Date</th><th>Côtes (mg)</th><th>Ventre (mg)</th><th>Ventre ÷ côtes</th></tr></thead><tbody id="personnes"></tbody></table>
+<button id="retirer">Supprimer la dernière ligne</button>
+<button id="exporterTableau">Télécharger le tableau (CSV)</button>
 <h2 style="font-size:1.05rem">Résultats des 4 mesures</h2>
 <table><thead><tr><th>Mesure</th><th>Amplitude (mg)</th><th>Resp./min</th><th>Netteté</th><th>Battements reçus</th></tr></thead><tbody id="lignes"></tbody></table>
 <p class="aide">Amplitude : taille du mouvement respiratoire capté (1 mg = un millième de la pesanteur). Netteté : part du signal qui suit un rythme régulier ; sous 50 %, refaire la mesure. Battements reçus : sur 60 s, à comparer à votre fréquence cardiaque habituelle (beaucoup moins = mauvais contact). Les valeurs de deux placements différents ne se comparent pas directement : comparer thoracique et ventrale à la même place.</p>
@@ -124,7 +135,7 @@ async function connecter(){
     clearInterval(minuterieDemo);
     if(!navigator.bluetooth) throw new Error('Bluetooth indisponible : ouvrir la page dans Chrome sur Android.');
     appareil=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}],optionalServices:[PMD]});
-    appareil.addEventListener('gattserverdisconnected',()=>{ $('statut').textContent='Ceinture déconnectée.'; $('mesurer').disabled=true; $('comparer').disabled=true; abandonner(); });
+    appareil.addEventListener('gattserverdisconnected',()=>{ $('statut').textContent='Ceinture déconnectée.'; boutons(false); abandonner(); });
     $('statut').textContent='Connexion…';
     const srv=await appareil.gatt.connect();
     const hr=await (await srv.getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement');
@@ -140,7 +151,7 @@ async function connecter(){
     let refus=null;
     ctrl.addEventListener('characteristicvaluechanged',ev=>{
       const d=ev.target.value;
-      if(d.byteLength>3 && d.getUint8(0)===0xF0 && d.getUint8(1)===2 && d.getUint8(3)!==0){ refus=d.getUint8(3); $('statut').textContent='La ceinture refuse l\'accéléromètre (code '+refus+'). Retirez le capteur 1 minute puis réessayez.'; $('mesurer').disabled=true; $('comparer').disabled=true; }
+      if(d.byteLength>3 && d.getUint8(0)===0xF0 && d.getUint8(1)===2 && d.getUint8(3)!==0){ refus=d.getUint8(3); $('statut').textContent='La ceinture refuse l\'accéléromètre (code '+refus+'). Retirez le capteur 1 minute puis réessayez.'; boutons(false); }
     });
     await ctrl.startNotifications();
     data.addEventListener('characteristicvaluechanged',ev=>recevoir(lireTrame(ev.target.value)));
@@ -152,10 +163,10 @@ async function connecter(){
   }catch(e){ $('statut').textContent='Échec : '+e.message; }
 }
 function pret(t){ $('statut').textContent=t; boutons(true); }
-function boutons(actifs){ $('mesurer').disabled=!actifs; $('comparer').disabled=!actifs; }
+function boutons(actifs){ $('mesurer').disabled=!actifs; $('comparer').disabled=!actifs; $('entrainer').disabled=!actifs; }
 
 let horloge=null;
-function abandonner(){ clearInterval(horloge); enCours=null; $('consigne').textContent=''; $('consigne2').textContent=''; if(verrou){verrou.release().catch(()=>{});verrou=null;} }
+function abandonner(){ clearInterval(horloge); enCours=null; $('consigne').textContent=''; $('consigne2').textContent=''; $('consigne3').textContent=''; if(verrou){verrou.release().catch(()=>{});verrou=null;} }
 async function mesurer(){
   boutons(false);
   try{ verrou=await navigator.wakeLock.request('screen'); }catch(e){}
@@ -214,9 +225,34 @@ function inclinaison(p,q){
   const c=(p[0]*q[0]+p[1]*q[1]+p[2]*q[2])/(Math.hypot(...p)*Math.hypot(...q));
   return Math.acos(Math.min(1,c))*180/Math.PI;
 }
+/* Tableau gardé sur ce téléphone d'une séance à l'autre */
+const CLE='test-acc-personnes';
+let tableau=[];
+try{ const t=JSON.parse(localStorage.getItem(CLE)); if(Array.isArray(t)) tableau=t; }catch(e){}
+function garder(){ try{ localStorage.setItem(CLE,JSON.stringify(tableau)); }catch(e){ $('statut').textContent='Tableau non enregistré sur ce téléphone : téléchargez-le avant de fermer.'; } }
+function afficherTableau(){
+  $('personnes').textContent='';
+  for(const l of tableau){
+    const tr=document.createElement('tr');
+    for(const v of [l.nom,l.date,l.cotes,l.ventre,l.cotes?(l.ventre/l.cotes).toFixed(1):'-']){ const td=document.createElement('td'); td.textContent=v; tr.appendChild(td); }
+    $('personnes').appendChild(tr);
+  }
+  $('retirer').disabled=$('exporterTableau').disabled=!tableau.length;
+}
+function retirer(){
+  const l=tableau[tableau.length-1];
+  if(l && confirm('Supprimer la ligne de '+l.nom+' ?')){ tableau.pop(); garder(); afficherTableau(); }
+}
+function exporterTableau(){
+  const l=['nom;date;cotes_mg;ventre_mg;position_changee',...tableau.map(x=>[x.nom,x.date,x.cotes,x.ventre,x.bouge?'oui':'non'].join(';'))];
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+l.join('\n')],{type:'text/csv'}));
+  a.download='comparaisons.csv'; a.click();
+}
 async function comparer(){
   boutons(false); $('bilan').textContent=''; superposer([],[]);
   try{ verrou=await navigator.wakeLock.request('screen'); }catch(e){}
+  const nom=$('nom').value.replace(/[;\r\n]/g,' ').trim()||'Sans nom';
   const demo=$('demo').checked, nouveau=type=>({actif:false,acc:[],rr:0,place:'Poitrine',type,demo});
   const ref=nouveau('Par les côtes'), ventre=nouveau('Par le ventre');
   const T1=INSTAL, T2=T1+DUREE, T3=T2+8, T4=T3+DUREE, t0=Date.now();
@@ -227,14 +263,14 @@ async function comparer(){
     if(t<T2){ ref.actif=true; dire(((t-T1)%10<5?'Inspirez':'Expirez')+' par les côtes · '+Math.ceil(T2-t)+' s'); }
     else if(t<T3){ ref.actif=false; enCours=ventre; dire('Posez une main sur le ventre · '+Math.ceil(T3-t)); }
     else if(t<T4){ ventre.actif=true; dire(((t-T3)%10<5?'Inspirez':'Expirez')+' par le ventre · '+Math.ceil(T4-t)+' s'); }
-    else return finComparaison(ref,ventre);
+    else return finComparaison(ref,ventre,nom);
     if(ref.acc.length>FE*2){
       const axe=axeCommun([ref.acc]).u, proj=acc=>{const f=[0,1,2].map(k=>filtrer(acc.map(e=>e[k])));return f[0].map((_,i)=>axe[0]*f[0][i]+axe[1]*f[1][i]+axe[2]*f[2][i]);};
       superposer(proj(ref.acc), ventre.acc.length>FE?proj(ventre.acc):[]);
     }
   },200);
 }
-function finComparaison(ref,ventre){
+function finComparaison(ref,ventre,nom){
   abandonner(); boutons(true);
   if(navigator.vibrate) navigator.vibrate(300);
   if(ref.acc.length<FE*DUREE*0.8 || ventre.acc.length<FE*DUREE*0.8){ $('consigne2').textContent='Trop peu de données : recommencez.'; return; }
@@ -246,8 +282,65 @@ function finComparaison(ref,ventre){
   const lignes=['Par les côtes (gris) : '+ampli(a).toFixed(0)+' mg, '+ref.rythme.toFixed(0)+' resp./min',
     'Par le ventre (vert) : '+ampli(b).toFixed(0)+' mg, '+ventre.rythme.toFixed(0)+' resp./min',
     'Indication seulement : une inspiration plus profonde agrandit aussi la courbe.'];
-  if(inclinaison(finExpiration(ref.acc,a),finExpiration(ventre.acc,b))>5) lignes.push('Attention : la position a changé entre les deux, comparaison peu fiable.');
+  const bouge=inclinaison(finExpiration(ref.acc,a),finExpiration(ventre.acc,b))>5;
+  if(!ref.demo){ tableau.push({nom,date:new Date().toLocaleDateString('fr-FR'),cotes:Math.round(ampli(a)),ventre:Math.round(ampli(b)),bouge}); garder(); afficherTableau(); $('nom').value=''; }
+  if(bouge) lignes.push('Attention : la position a changé entre les deux, comparaison peu fiable.');
   for(const t of lignes){ const p=document.createElement('p'); p.textContent=t; $('bilan').appendChild(p); }
+}
+/* Zone personnelle : calibrage, puis entraînement en direct */
+const lisser=v=>v.map((_,i)=>{const a=v.slice(Math.max(0,i-FE+1),i+1);return a.reduce((t,x)=>t+x,0)/a.length;});
+const rang=(v,q)=>[...v].sort((a,b)=>a-b)[Math.floor((v.length-1)*q)];
+const surAxe=(acc,u)=>lisser(acc.map(e=>u[0]*e[0]+u[1]*e[1]+u[2]*e[2]));
+function calibrer(acc){
+  let u=axeCommun([acc]).u;
+  /* le sens : la courbe doit monter pendant les 5 s d'inspiration */
+  const s=surAxe(acc,u), m=s.reduce((t,x)=>t+x,0)/s.length;
+  if(s.reduce((t,x,i)=>t-(x-m)*Math.cos(2*Math.PI*i/(FE*10)),0)<0) u=u.map(x=>-x);
+  const p=surAxe(acc,u);
+  return {u, A:rang(p,0.95)-rang(p,0.05)};
+}
+/* hauteur au-dessus de la fin d'expiration (le plus bas des 12 dernières secondes) */
+function hauteurs(acc,u){
+  const p=surAxe(acc,u);
+  return p.map((x,i)=>x-Math.min(...p.slice(Math.max(0,i-FE*12),i+1)));
+}
+function dessinerZone(h,A){
+  const c=$('zone'),g=c.getContext('2d'); g.clearRect(0,0,c.width,c.height);
+  const y=v=>c.height-12-Math.min(1.4,v/A)/1.4*(c.height-24);
+  g.fillStyle='rgba(31,111,92,.18)'; g.fillRect(0,y(A),c.width,y(0.6*A)-y(A));
+  if(h.length<2) return;
+  g.beginPath(); g.lineWidth=6; g.strokeStyle='#1f6f5c';
+  h.forEach((v,i)=>{const x=i/(FE*20)*c.width; i?g.lineTo(x,y(v)):g.moveTo(x,y(v));});
+  g.stroke();
+}
+async function entrainer(){
+  boutons(false); $('score').textContent=''; dessinerZone([],1);
+  try{ verrou=await navigator.wakeLock.request('screen'); }catch(e){}
+  const calib={actif:false,acc:[],rr:0}, exo={actif:false,acc:[],rr:0};
+  const T1=INSTAL, T2=T1+30, DUREE_EXO=120, t0=Date.now(), dire=x=>$('consigne3').textContent=x;
+  let zone=null, cycle=0, dans=0, total=0, conseil='';
+  enCours=calib;
+  horloge=setInterval(()=>{
+    const t=(Date.now()-t0)/1000;
+    if(t<T1){ dire('Installez-vous… '+Math.ceil(T1-t)); return; }
+    if(t<T2){ calib.actif=true; dire('Calibrage · '+((t-T1)%10<5?'Inspirez':'Expirez')+' · '+Math.ceil(T2-t)+' s'); return; }
+    if(!zone){
+      if(calib.acc.length<FE*30*0.8){ abandonner(); boutons(true); dire('Trop peu de données : recommencez.'); return; }
+      zone=calibrer(calib.acc);
+      if(zone.A<15){ abandonner(); boutons(true); dire('Mouvement trop faible pour calibrer : recommencez.'); return; }
+      calib.actif=false; enCours=exo; exo.actif=true;
+    }
+    const u=t-T2, h=hauteurs(calib.acc.concat(exo.acc),zone.u);
+    dessinerZone(h.slice(-FE*20),zone.A);
+    const n=Math.floor(u/10);
+    if(n>cycle){
+      const sommet=Math.max(...h.slice(-FE*10)); total++; cycle=n;
+      if(sommet<0.6*zone.A) conseil='Un peu plus ample'; else if(sommet>zone.A*1.05) conseil='Un peu moins fort'; else { conseil='Dans la zone'; dans++; }
+      $('score').textContent='Inspirations dans la zone : '+dans+' sur '+total;
+    }
+    if(u>=DUREE_EXO){ abandonner(); boutons(true); if(navigator.vibrate) navigator.vibrate(300); dire('Terminé'); return; }
+    dire((u%10<5?'Inspirez':'Expirez')+(conseil?' · '+conseil:''));
+  },200);
 }
 function exporter(){
   const l=['mesure;emplacement;respiration;demo;echantillon;x_mg;y_mg;z_mg'];
@@ -256,7 +349,8 @@ function exporter(){
   a.href=URL.createObjectURL(new Blob([l.join('\n')],{type:'text/csv'}));
   a.download='test_accelerometre.csv'; a.click();
 }
-$('connecter').onclick=connecter; $('mesurer').onclick=mesurer; $('comparer').onclick=comparer; $('exporter').onclick=exporter;
+$('connecter').onclick=connecter; $('entrainer').onclick=entrainer; $('retirer').onclick=retirer; $('exporterTableau').onclick=exporterTableau; afficherTableau();
+$('mesurer').onclick=mesurer; $('comparer').onclick=comparer; $('exporter').onclick=exporter;
 </script>
 </body>
 </html>
