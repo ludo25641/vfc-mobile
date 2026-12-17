@@ -34,8 +34,8 @@ td,th{border-bottom:1px solid #e3e6e9;padding:5px 3px;text-align:left}
 <button id="mesurer" class="go" disabled>Démarrer (10 s d'installation + 60 s)</button>
 <div id="consigne"></div>
 <canvas id="courbe" width="1200" height="300"></canvas>
-<h2 style="font-size:1.05rem">Comparaison : habituelle / par le ventre</h2>
-<p class="aide">Boîtier sous la poitrine, sans le déplacer. 30 s de respiration habituelle (courbe grise), puis 1 minute avec une main sur le ventre (courbe verte par-dessus).</p>
+<h2 style="font-size:1.05rem">Comparaison : par les côtes / par le ventre</h2>
+<p class="aide">Boîtier sous la poitrine, sans le déplacer. 1 minute en respirant par les côtes (courbe grise), puis 1 minute par le ventre avec une main dessus (courbe verte par-dessus). Même rythme pour les deux.</p>
 <button id="comparer" class="go" disabled>Lancer la comparaison</button>
 <div id="consigne2" style="font-size:1.4rem;text-align:center;margin:10px 0;min-height:2.4em"></div>
 <canvas id="superpose" width="1200" height="520" style="height:260px"></canvas>
@@ -218,15 +218,15 @@ async function comparer(){
   boutons(false); $('bilan').textContent=''; superposer([],[]);
   try{ verrou=await navigator.wakeLock.request('screen'); }catch(e){}
   const demo=$('demo').checked, nouveau=type=>({actif:false,acc:[],rr:0,place:'Poitrine',type,demo});
-  const ref=nouveau('Habituelle'), ventre=nouveau('Par le ventre');
-  const T1=INSTAL, T2=T1+30, T3=T2+8, T4=T3+DUREE, t0=Date.now();
+  const ref=nouveau('Par les côtes'), ventre=nouveau('Par le ventre');
+  const T1=INSTAL, T2=T1+DUREE, T3=T2+8, T4=T3+DUREE, t0=Date.now();
   enCours=ref;
   horloge=setInterval(()=>{
     const t=(Date.now()-t0)/1000, dire=x=>$('consigne2').textContent=x;
     if(t<T1){ dire('Installez-vous… '+Math.ceil(T1-t)); return; }
-    if(t<T2){ ref.actif=true; dire('Respirez comme d\'habitude · '+Math.ceil(T2-t)+' s'); }
+    if(t<T2){ ref.actif=true; dire(((t-T1)%10<5?'Inspirez':'Expirez')+' par les côtes · '+Math.ceil(T2-t)+' s'); }
     else if(t<T3){ ref.actif=false; enCours=ventre; dire('Posez une main sur le ventre · '+Math.ceil(T3-t)); }
-    else if(t<T4){ ventre.actif=true; dire('Gonflez le ventre à l\'inspiration · '+Math.ceil(T4-t)+' s'); }
+    else if(t<T4){ ventre.actif=true; dire(((t-T3)%10<5?'Inspirez':'Expirez')+' par le ventre · '+Math.ceil(T4-t)+' s'); }
     else return finComparaison(ref,ventre);
     if(ref.acc.length>FE*2){
       const axe=axeCommun([ref.acc]).u, proj=acc=>{const f=[0,1,2].map(k=>filtrer(acc.map(e=>e[k])));return f[0].map((_,i)=>axe[0]*f[0][i]+axe[1]*f[1][i]+axe[2]*f[2][i]);};
@@ -237,13 +237,13 @@ async function comparer(){
 function finComparaison(ref,ventre){
   abandonner(); boutons(true);
   if(navigator.vibrate) navigator.vibrate(300);
-  if(ref.acc.length<FE*30*0.8 || ventre.acc.length<FE*DUREE*0.8){ $('consigne2').textContent='Trop peu de données : recommencez.'; return; }
+  if(ref.acc.length<FE*DUREE*0.8 || ventre.acc.length<FE*DUREE*0.8){ $('consigne2').textContent='Trop peu de données : recommencez.'; return; }
   const {signaux:[a,b]}=axeCommun([ref.acc,ventre.acc]);
   superposer(a,b);
   Object.assign(ref,analyser(ref.acc)); Object.assign(ventre,analyser(ventre.acc));
   mesures.push(ref,ventre); $('exporter').disabled=false;
   $('consigne2').textContent='Terminé';
-  const lignes=['Habituelle (gris) : '+ampli(a).toFixed(0)+' mg, '+ref.rythme.toFixed(0)+' resp./min',
+  const lignes=['Par les côtes (gris) : '+ampli(a).toFixed(0)+' mg, '+ref.rythme.toFixed(0)+' resp./min',
     'Par le ventre (vert) : '+ampli(b).toFixed(0)+' mg, '+ventre.rythme.toFixed(0)+' resp./min',
     'Indication seulement : une inspiration plus profonde agrandit aussi la courbe.'];
   if(inclinaison(finExpiration(ref.acc,a),finExpiration(ventre.acc,b))>5) lignes.push('Attention : la position a changé entre les deux, comparaison peu fiable.');
