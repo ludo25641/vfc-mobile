@@ -205,8 +205,12 @@ function superposer(gris,vert){
     g.stroke();
   }
 }
-function inclinaison(a,b){
-  const m=acc=>[0,1,2].map(k=>acc.reduce((t,e)=>t+e[k],0)/acc.length), p=m(a), q=m(b);
+/* Position comparée en fin d'expiration : la respiration elle-même incline le boîtier */
+function finExpiration(acc,s){
+  const seuil=[...s].sort((x,y)=>x-y)[Math.floor(s.length*0.1)], sel=acc.filter((_,i)=>s[i]<=seuil);
+  return [0,1,2].map(k=>sel.reduce((t,e)=>t+e[k],0)/sel.length);
+}
+function inclinaison(p,q){
   const c=(p[0]*q[0]+p[1]*q[1]+p[2]*q[2])/(Math.hypot(...p)*Math.hypot(...q));
   return Math.acos(Math.min(1,c))*180/Math.PI;
 }
@@ -242,7 +246,7 @@ function finComparaison(ref,ventre){
   const lignes=['Habituelle (gris) : '+ampli(a).toFixed(0)+' mg, '+ref.rythme.toFixed(0)+' resp./min',
     'Par le ventre (vert) : '+ampli(b).toFixed(0)+' mg, '+ventre.rythme.toFixed(0)+' resp./min',
     'Indication seulement : une inspiration plus profonde agrandit aussi la courbe.'];
-  if(inclinaison(ref.acc,ventre.acc)>5) lignes.push('Attention : la position a changé entre les deux, comparaison peu fiable.');
+  if(inclinaison(finExpiration(ref.acc,a),finExpiration(ventre.acc,b))>5) lignes.push('Attention : la position a changé entre les deux, comparaison peu fiable.');
   for(const t of lignes){ const p=document.createElement('p'); p.textContent=t; $('bilan').appendChild(p); }
 }
 function exporter(){
