@@ -37,8 +37,9 @@
   </div>
   <div class="row" style="margin-top:8px">
     <div class="dev h10"><div class="small">Polar H10 (thorax)</div><div class="big" id="hrH10">--</div><div class="small" id="stH10">non connectée</div></div>
-    <div class="dev sense"><div class="small">Verity Sense (avant-bras)</div><div class="big" id="hrSense">--</div><div class="small" id="stSense">non connecté</div></div>
+    <div class="dev sense"><div class="small">Verity Sense (avant-bras)</div><div class="big" id="hrSense">--</div><div class="small" id="stSense">non connecté</div><div class="small" id="stPPI"></div></div>
   </div>
+  <label class="small"><input type="checkbox" id="strict"> Filtre strict Sense : écarter les battements dont l'erreur estimée dépasse <input id="errMax" type="number" value="30" min="1" style="width:3.5em"> ms</label>
   <div id="warn" class="warn"></div>
 </div>
 
@@ -81,10 +82,11 @@ const S={ dev:{}, beats:{h10:[],sense:[]}, lastHR:{h10:null,sense:null}, rrSeen:
 const $=id=>document.getElementById(id);
 
 /* ---------- Bluetooth ---------- */
+const PMD_SVC='fb005c80-02e7-f387-1cad-8acd2d8df0c8', PMD_CP='fb005c81-02e7-f387-1cad-8acd2d8df0c8', PMD_DATA='fb005c82-02e7-f387-1cad-8acd2d8df0c8';
 async function connect(key, filters){
   if(!navigator.bluetooth){ alert("Web Bluetooth indisponible : utilise Chrome sur Android ou ordinateur."); return; }
   try{
-    const d=await navigator.bluetooth.requestDevice({filters, optionalServices:['heart_rate']});
+    const d=await navigator.bluetooth.requestDevice({filters, optionalServices:['heart_rate',PMD_SVC]});
     const server=await d.gatt.connect();
     const svc=await server.getPrimaryService('heart_rate');
     const ch=await svc.getCharacteristic('heart_rate_measurement');
@@ -92,7 +94,36 @@ async function connect(key, filters){
     ch.addEventListener('characteristicvaluechanged',e=>parseHR(key,e.target.value));
     d.addEventListener('gattserverdisconnected',()=>{$('st'+cap(key)).textContent='déconnecté';S.dev[key]=false;updateStart();});
     S.dev[key]=true; $('st'+cap(key)).textContent='connecté : '+d.name; updateStart();
+    if(key==='sense') await startPPI(server);
   }catch(err){ $('st'+cap(key)).textContent='échec : '+err.message; }
+}
+
+/* Flux PPI du Verity Sense (service Polar PMD) */
+async function startPPI(server){
+  const st=m=>$('stPPI').textContent=m;
+  try{
+    const svc=await server.getPrimaryService(PMD_SVC);
+    const cp=await svc.getCharacteristic(PMD_CP), data=await svc.getCharacteristic(PMD_DATA);
+    cp.addEventListener('characteristicvaluechanged',e=>{ // réponse : F0, opcode, type, code erreur
+      const v=e.target.value;
+      if(v.getUint8(0)===0xF0){ const err=v.getUint8(3); st(err===0?'PPI : démarré, en attente de battements…':'PPI : refusé par le brassard (code '+err+')'); }
+    });
+    data.addEventListener('characteristicvaluechanged',e=>parsePPI(e.target.value));
+    await cp.startNotifications();
+    await data.startNotifications();
+    await cp.writeValueWithResponse(new Uint8Array([0x02,0x03])); // démarrer la mesure, type 3 = PPI
+    st('PPI : demande envoyée…');
+  }catch(err){ st('PPI indisponible : '+err.message); }
+}
+function parsePPI(v){
+  if(v.getUint8(0)!==3) return;                 // 3 = intervalles de pouls
+  if(v.getUint8(9)!==0) return;                 // seul le type de trame 0 est défini
+  const rrs=[],meta=[]; let hr=null;
+  for(let i=10;i+5<v.byteLength;i+=6){
+    hr=v.getUint8(i); const pp=v.getUint16(i+1,true), err=v.getUint16(i+3,true), fl=v.getUint8(i+5);
+    rrs.push(pp); meta.push({err, bad:!!(fl&1), skin:!!(fl&2)});
+  }
+  if(rrs.length){ S.ppiCount=(S.ppiCount||0)+rrs.length; $('stPPI').textContent='PPI actif : '+S.ppiCount+' battements reçus'; ingest('sense',hr,rrs,meta); }
 }
 const cap=k=>k==='h10'?'H10':'Sense';
 $('bH10').onclick=()=>connect('h10',[{namePrefix:'Polar H10'}]);
@@ -107,14 +138,15 @@ function parseHR(key,v){
   ingest(key,hr,rr);
 }
 
-function ingest(key,hr,rrs){
-  S.lastHR[key]=hr; $('hr'+cap(key)).textContent=hr;
+function ingest(key,hr,rrs,meta){
+  if(hr!=null){ S.lastHR[key]=hr; $('hr'+cap(key)).textContent=hr; }
   S.rrSeen[key]+=rrs.length;
   if(!S.running) return;
   const t=(performance.now()-S.t0)/1000;
   let after=0;
   for(let k=rrs.length-1;k>=0;k--){          // dernier battement ~ instant de la notification
-    S.beats[key].push({t:t-after, rr:rrs[k]});
+    const m=meta?meta[k]:{};
+    S.beats[key].push({t:t-after, rr:rrs[k], err:m.err, bad:!!m.bad});
     after+=rrs[k]/1000;
   }
   const b=S.beats[key]; const n=rrs.length;
@@ -153,7 +185,7 @@ function tick(){
 
 function checkRR(t){
   let m='';
-  for(const k of ['h10','sense']) if(S.dev[k]&&t>20&&S.rrSeen[k]===0) m+=cap(k)==='H10'?"La H10 n'envoie pas d'intervalles RR. ":"Le Verity Sense n'envoie pas d'intervalles RR en Bluetooth standard (il faudra passer par son flux PPI). ";
+  for(const k of ['h10','sense']) if(S.dev[k]&&t>20&&S.rrSeen[k]===0) m+=k==='h10'?"La H10 n'envoie pas d'intervalles RR. ":"Le Verity Sense n'envoie pas d'intervalles de pouls (voir l'état PPI ci-dessus). ";
   $('warn').textContent=m;
 }
 
@@ -171,7 +203,8 @@ function annotate(beats){
   beats.forEach((b,i)=>{
     const nb=[]; for(let j=i-2;j<=i+2;j++) if(j!==i&&rr[j]!==undefined) nb.push(rr[j]);
     nb.sort((a,c)=>a-c); const med=nb.length?nb[Math.floor(nb.length/2)]:b.rr;
-    b.ok = b.rr>=300 && b.rr<=2000 && Math.abs(b.rr-med)/med<0.25;
+    b.ok = b.rr>=300 && b.rr<=2000 && Math.abs(b.rr-med)/med<0.25 && !b.bad
+           && !(b.err!=null && $('strict').checked && b.err>+$('errMax').value);
   });
   return beats;
 }
@@ -223,6 +256,8 @@ function showStats(){
     h+=`<tr><td>${p.name}</td><td>${f(ha)}</td><td>${f(hb)}</td><td>${ha&&hb?f(hb-ha):'–'}</td><td>${f(ra)}</td><td>${f(rb)}</td><td>${ra&&rb?f(rb-ra):'–'}</td><td>${va} % / ${vb} %</td></tr>`;
   }
   h+='</table>';
+  const sb=S.beats.sense.filter(b=>b.err!=null);
+  if(sb.length) h+=`<p>Verity Sense : erreur estimée moyenne ${(sb.reduce((s,b)=>s+b.err,0)/sb.length).toFixed(1)} ms, ${Math.round(100*sb.filter(b=>b.bad).length/sb.length)} % de battements signalés invalides par le capteur.</p>`;
   const A=resample(hrSeries('h10'),S.total), B=resample(hrSeries('sense'),S.total);
   const c=pearson(A,B);
   let best={lag:0,r:-2};
@@ -261,9 +296,9 @@ window.addEventListener('resize',()=>drawAll(!S.running));
 
 /* ---------- Export ---------- */
 $('bCsv').onclick=()=>{
-  let c='appareil;temps_s;rr_ms;valide;phase\n';
+  let c='appareil;temps_s;rr_ms;valide;phase;erreur_estimee_ms;drapeau_invalide\n';
   for(const k of ['h10','sense']) annotate(S.beats[k]).forEach(b=>{
-    const p=S.phases.find(p=>b.t>=p.start&&b.t<p.end); c+=`${k};${b.t.toFixed(3)};${b.rr.toFixed(1)};${b.ok?1:0};${p?p.name:''}\n`; });
+    const p=S.phases.find(p=>b.t>=p.start&&b.t<p.end); c+=`${k};${b.t.toFixed(3)};${b.rr.toFixed(1)};${b.ok?1:0};${p?p.name:''};${b.err??''};${b.bad?1:0}\n`; });
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([c],{type:'text/csv'}));
   a.download='comparaison_h10_sense_'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.csv'; a.click();
 };
