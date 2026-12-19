@@ -138,9 +138,43 @@
       for (let i = 1; i < courbe.length; i++) { if (courbe[i][0] - courbe[i - 1][0] > 40) continue; doc.line(X(courbe[i - 1][0]), Y(courbe[i - 1][1]), X(courbe[i][0]), Y(courbe[i][1])); }
       doc.setLineWidth(0.2); doc.setDrawColor(227, 225, 218); y += H + 8;
     };
+    // Courbes d'évolution : une valeur par séance, séances à intervalles égaux, étapes séparées par un trait pointillé.
+    const COUL = { orange: [224, 123, 31], vert: [40, 130, 80], bleu: [58, 123, 213], violet: [140, 90, 170], gris: [107, 114, 128] };
+    const courbes = (titreC, labels, etapes, series, o = {}) => {
+      const n = labels.length, vals = series.flatMap(s => s.vals).filter(num);
+      if (n < 2 || vals.length < 2) return;
+      const H = 34, X0 = 24, W = 171; saut(H + 24);
+      texte(titreC, { style: 'bold', taille: 9.5 });
+      let lx = 195; doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+      series.slice().reverse().forEach(s => { doc.setTextColor(...COUL[s.couleur]); doc.text(s.nom, lx, y - 5.2, { align: 'right' }); lx -= doc.getTextWidth(s.nom) + 4; });
+      const top = y + 1.5; y = top;
+      let lo = o.min != null ? o.min : Math.min(...vals), hi = o.max != null ? o.max : Math.max(...vals);
+      if (o.min == null || o.max == null) { const pad = Math.max(1, (hi - lo) * 0.15); if (o.min == null) lo = Math.floor(lo - pad); if (o.max == null) hi = Math.ceil(hi + pad); }
+      const X = i => X0 + 3 + i * (W - 6) / (n - 1), Y = v => top + H - (v - lo) / (hi - lo) * H;
+      doc.setDrawColor(230, 228, 220); doc.setLineWidth(0.15); doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(107, 114, 128);
+      [lo, (lo + hi) / 2, hi].forEach(v => { doc.line(X0, Y(v), X0 + W, Y(v)); doc.text(String(Math.round(v * 10) / 10).replace('.', ','), X0 - 1.5, Y(v) + 1, { align: 'right' }); });
+      doc.setDrawColor(210, 208, 200); doc.rect(X0, top, W, H);
+      let debut = 0;
+      for (let i = 1; i <= n; i++) {
+        if (i === n || (etapes[i] && etapes[i - 1] && etapes[i] !== etapes[i - 1])) {
+          if (etapes[debut]) { doc.setFontSize(6.5); doc.setTextColor(107, 114, 128); doc.text(ETAPES[etapes[debut]], Math.min(X(debut) - 1, X0 + W - doc.getTextWidth(ETAPES[etapes[debut]]) - 1), top - 0.8); }
+          if (i < n) { const m = (X(i - 1) + X(i)) / 2; doc.setLineDashPattern([1, 1], 0); doc.setDrawColor(190, 188, 180); doc.line(m, top, m, top + H); doc.setLineDashPattern([], 0); }
+          debut = i;
+        }
+      }
+      series.forEach(s => {
+        const c = COUL[s.couleur]; doc.setDrawColor(...c); doc.setFillColor(...c); doc.setLineWidth(0.45);
+        s.vals.forEach((v, i) => { if (num(v) && i > 0 && num(s.vals[i - 1])) doc.line(X(i - 1), Y(s.vals[i - 1]), X(i), Y(v)); });
+        s.vals.forEach((v, i) => { if (num(v)) doc.circle(X(i), Y(v), 0.75, 'F'); });
+      });
+      doc.setLineWidth(0.2); doc.setDrawColor(227, 225, 218);
+      doc.setFontSize(6.5); doc.setTextColor(107, 114, 128);
+      const pas = n > 14 ? 2 : 1; labels.forEach((l, i) => { if (i % pas === 0) doc.text(l, X(i), top + H + 3.5, { align: 'center' }); });
+      y = top + H + 9;
+    };
     const pieds = () => { const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(107, 114, 128);
       doc.text(PIED, 15, 289); doc.text('Page ' + i + '/' + n, 195, 289, { align: 'right' }); } };
-    return { doc, bandeau, texte, titre, ligne, graphe, pieds };
+    return { doc, bandeau, texte, titre, ligne, graphe, courbes, pieds };
   }
 
   function rapportSeance(s, JSPDF) {
@@ -190,11 +224,25 @@
   // Évolution : valeurs « avant » de chaque séance (ce qui a été conservé) et écarts pendant la séance.
   function rapportEvolution(nom, seances, JSPDF) {
     const S = seances.slice().sort((a, b) => a.date < b.date ? -1 : 1);
-    const { doc, bandeau, texte, titre, ligne, pieds } = outils(JSPDF || root.jspdf.jsPDF);
+    const { doc, bandeau, texte, titre, ligne, courbes, pieds } = outils(JSPDF || root.jspdf.jsPDF);
     bandeau('Évolution – ' + nom);
     texte(S.length + ' séance' + (S.length > 1 ? 's' : '') + (S.length ? ', du ' + jjAn(S[0].date) + ' au ' + jjAn(S[S.length - 1].date) : ''), { gris: true });
     texte('Repères : M = mobilisation, A = activation, I = intégration, suivi du numéro de séance dans l\'étape.', { gris: true, taille: 8.5 });
     const lib = s => jj(s.date) + (tag(s) ? ' ' + tag(s) : '');
+    if (S.length >= 2) {
+      const lab = S.map(s => tag(s) || jj(s.date)), et = S.map(s => s.etape ? etapeDe(s) : null);
+      const av = k => S.map(s => s.avant && num(s.avant[k]) ? s.avant[k] : null);
+      const travail = k => S.map(s => { const id = TRAVAIL.find(i => s.fcPhases && s.fcPhases[i]); return id && num(s.fcPhases[id][k]) ? s.fcPhases[id][k] : null; });
+      const repos = (cle, k) => S.map(s => s.repos1 && s.repos2 && s.repos1.ok && s.repos2.ok && num(s[cle][k]) ? s[cle][k] : null);
+      titre('En un coup d\'œil : séance après séance');
+      texte('Valeurs notées au début de chaque séance, donc ce qui a été conservé. Un point absent signifie « non noté » ou « signal peu fiable ».', { gris: true, taille: 8.5 });
+      courbes('Raideur et douleur (0 à 10, plus bas = mieux)', lab, et, [{ nom: 'Raideur', couleur: 'orange', vals: av('raideur') }, { nom: 'Douleur', couleur: 'bleu', vals: av('douleur') }], { min: 0, max: 10 });
+      courbes('Flexion avant, doigts-sol (cm, plus bas = mieux)', lab, et, [{ nom: 'Doigts-sol', couleur: 'orange', vals: av('doigts') }]);
+      courbes('Jambe tendue levée (°, plus haut = mieux)', lab, et, [{ nom: 'Droite', couleur: 'vert', vals: av('jambeD') }, { nom: 'Gauche', couleur: 'violet', vals: av('jambeG') }]);
+      courbes('Rotation du haut du dos (°, plus haut = mieux)', lab, et, [{ nom: 'Droite', couleur: 'vert', vals: av('rotD') }, { nom: 'Gauche', couleur: 'violet', vals: av('rotG') }]);
+      courbes('RMSSD au repos (ms), au début et à la fin', lab, et, [{ nom: 'Début', couleur: 'gris', vals: repos('repos1', 'rm') }, { nom: 'Fin', couleur: 'vert', vals: repos('repos2', 'rm') }]);
+      courbes('Fréquence cardiaque pendant le travail (bpm)', lab, et, [{ nom: 'Moyenne', couleur: 'orange', vals: travail('fc') }, { nom: 'Maximale', couleur: 'bleu', vals: travail('max') }]);
+    }
     titre('Au début de chaque séance (ce qui a été conservé)');
     const x = [15, 42, 62, 84, 106, 128, 150, 172];
     ligne(['Date', 'Douleur', 'Raideur', 'Doigts', 'Jambe D', 'Jambe G', 'Rot. D', 'Rot. G'], x, true);
