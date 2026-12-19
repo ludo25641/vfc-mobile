@@ -109,8 +109,8 @@ function majCeinture() {
   if (!ble.voulu) { el.hidden = true; return; }
   el.hidden = false;
   const frais = Date.now() - ble.dernier < 5000;
-  if (ble.connecte && frais) { el.textContent = '● Ceinture connectée · ' + ble.fc + ' bpm'; el.style.color = '#1d6b3d'; }
-  else { el.textContent = '○ ' + (ble.message || 'En attente du signal de la ceinture…'); el.style.color = '#8a5a14'; }
+  if (ble.connecte && frais) { el.textContent = '● Ceinture connectée · ' + ble.fc + ' bpm'; el.style.color = '#7fd1b4'; }
+  else { el.textContent = '○ ' + (ble.message || 'En attente du signal de la ceinture…'); el.style.color = '#e0a15a'; }
 }
 /* Un battement isolé très éloigné des précédents (mouvement, électrode) n'entre pas dans la moyenne, le maximum ni la courbe. */
 let propres = [], rejets = 0;
@@ -300,7 +300,7 @@ function dessinerPiste(t, ins, T, actif) {
   const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
   const passe = actif ? (praticien ? 30 : 5) : 60, futur = actif ? (praticien ? 8 : 15) : 0, span = passe + futur;
   const X = u => (u + passe) / span * W, Yg = v => 14 + (1 - v) * (H - 48);   // u : secondes par rapport à maintenant
-  c.font = '12px system-ui,sans-serif'; c.strokeStyle = '#e3e1da'; c.lineWidth = 1;
+  c.font = '12px system-ui,sans-serif'; c.strokeStyle = '#2a323d'; c.lineWidth = 1;
   [0, 0.5, 1].forEach(v => { c.beginPath(); c.moveTo(0, Yg(v)); c.lineTo(W, Yg(v)); c.stroke(); });
   let amplitude = null;
   if (battements.length > 3) {
@@ -310,23 +310,23 @@ function dessinerPiste(t, ins, T, actif) {
       const hr = pts.map(p => p[1]), m = hr.reduce((a, v) => a + v, 0) / hr.length, dev = Math.max(5, 1.2 * Math.max(...hr.map(v => Math.abs(v - m))));
       const Yh = v => 14 + (H - 48) / 2 - (v - m) / dev * ((H - 48) / 2);
       amplitude = Math.max(...hr) - Math.min(...hr);
-      c.strokeStyle = '#e07b1f'; c.lineWidth = 2; c.lineJoin = 'round'; c.beginPath();
+      c.strokeStyle = '#e0a15a'; c.lineWidth = 2; c.lineJoin = 'round'; c.beginPath();
       pts.forEach((p, i) => { i ? c.lineTo(X(p[0]), Yh(p[1])) : c.moveTo(X(p[0]), Yh(p[1])); }); c.stroke();
     }
   }
   if (actif) {
-    c.strokeStyle = '#2e9e5b'; c.lineWidth = praticien ? 2 : 4; c.lineJoin = 'round'; c.beginPath();
+    c.strokeStyle = '#5fb89a'; c.lineWidth = praticien ? 2 : 4; c.lineJoin = 'round'; c.beginPath();
     let premier = true;
     for (let u = Math.max(-passe, -t); u <= futur; u += 0.2) { const x = X(u), y = Yg(niveauGuide(t + u, ins, T)); premier ? c.moveTo(x, y) : c.lineTo(x, y); premier = false; }
     c.stroke();
-    c.setLineDash([4, 4]); c.strokeStyle = '#6b7280'; c.lineWidth = 1; c.beginPath(); c.moveTo(X(0), 6); c.lineTo(X(0), H - 22); c.stroke(); c.setLineDash([]);
-    c.fillStyle = '#2e9e5b'; c.beginPath(); c.arc(X(0), Yg(niveauGuide(t, ins, T)), 7, 0, 6.283); c.fill();
+    c.setLineDash([4, 4]); c.strokeStyle = '#98a2b0'; c.lineWidth = 1; c.beginPath(); c.moveTo(X(0), 6); c.lineTo(X(0), H - 22); c.stroke(); c.setLineDash([]);
+    c.fillStyle = '#5fb89a'; c.beginPath(); c.arc(X(0), Yg(niveauGuide(t, ins, T)), 7, 0, 6.283); c.fill();
     c.fillText('guide', 4, H - 5);
   }
-  c.fillStyle = '#e07b1f'; c.fillText('cœur', actif ? 48 : 4, H - 5);
-  if (praticien && amplitude !== null) { c.fillStyle = '#6b7280'; c.textAlign = 'right';
+  c.fillStyle = '#e0a15a'; c.fillText('cœur', actif ? 48 : 4, H - 5);
+  if (praticien && amplitude !== null) { c.fillStyle = '#98a2b0'; c.textAlign = 'right';
     c.fillText('écart sur ' + passe + ' s : ' + Math.round(amplitude) + ' bpm', W - 4, H - 5); c.textAlign = 'left'; }
-  if (praticien && ble.fc && Date.now() - ble.dernier < 5000) { c.fillStyle = '#e07b1f'; c.font = 'bold 20px system-ui,sans-serif'; c.textAlign = 'right'; c.fillText(ble.fc + ' bpm', W - 4, 20); c.textAlign = 'left'; }
+  if (praticien && ble.fc && Date.now() - ble.dernier < 5000) { c.fillStyle = '#e0a15a'; c.font = 'bold 20px system-ui,sans-serif'; c.textAlign = 'right'; c.fillText(ble.fc + ' bpm', W - 4, 20); c.textAlign = 'left'; }
 }
 function guide() {
   requestAnimationFrame(guide);
@@ -336,7 +336,7 @@ function guide() {
   if (praticien || (actif && etat.champs.affichage === 'piste')) dessinerPiste(t, ins, T, actif);
   if (!actif) { sonGuide(false); $('consigne').textContent = ''; $('jPhase').textContent = ''; $('jSec').textContent = ''; $('jNiv').style.height = '0'; return; }
   const x = t % T, inspire = x < ins, s = niveauGuide(t, ins, T), sec = Math.ceil(inspire ? ins - x : T - x);
-  const mot = inspire ? 'Inspirez' : 'Expirez', couleur = inspire ? '#2e9e5b' : '#3a7bd5';
+  const mot = inspire ? 'Inspirez' : 'Expirez', couleur = inspire ? '#5fb89a' : '#6f9fe0';
   $('jNiv').style.height = (s * 100).toFixed(1) + '%'; $('jNiv').style.background = couleur;
   $('jPhase').textContent = mot; $('jPhase').style.color = couleur; $('jSec').textContent = sec;
   $('consigne').textContent = $('vueJauge').style.display === 'none' ? mot + ' · ' + sec : '';
