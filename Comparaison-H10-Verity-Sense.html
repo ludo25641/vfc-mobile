@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comparaison Polar H10 / Verity Sense</title>
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;padding:12px;background:#f6f7f9;color:#1c1f24;max-width:980px;margin:auto}
+  h1{font-size:1.25rem;margin:.4rem 0}
+  .card{background:#fff;border-radius:10px;padding:12px;margin:10px 0;box-shadow:0 1px 3px #0001}
+  button{font-size:1rem;padding:10px 14px;border-radius:8px;border:1px solid #bbb;background:#fff;margin:3px}
+  button.main{background:#1f6feb;color:#fff;border-color:#1f6feb}
+  button:disabled{opacity:.45}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .dev{flex:1;min-width:220px;border-left:6px solid;padding-left:10px}
+  .h10{border-color:#1f6feb}.sense{border-color:#e8590c}
+  .big{font-size:2rem;font-weight:700}
+  .small{font-size:.85rem;color:#555}
+  .warn{color:#b42318;font-weight:600}
+  canvas{width:100%;height:260px;display:block}
+  table{border-collapse:collapse;width:100%;font-size:.85rem}
+  th,td{border-bottom:1px solid #ddd;padding:5px;text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  #gauge{width:36px;height:130px;border:2px solid #888;border-radius:6px;position:relative;background:#eef}
+  #gaugeFill{position:absolute;left:0;right:0;bottom:0;background:#37b24d;height:0}
+  input[type=number]{width:3.5em;font-size:1rem}
+</style>
+</head>
+<body>
+<h1>Comparaison Polar H10 (ceinture) / Verity Sense (brassard)</h1>
+
+<div class="card">
+  <div class="row">
+    <button id="bH10">1. Connecter la H10</button>
+    <button id="bSense">2. Connecter le Verity Sense</button>
+    <button id="bDemo" class="small">Démo (données simulées)</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="dev h10"><div class="small">Polar H10 (thorax)</div><div class="big" id="hrH10">--</div><div class="small" id="stH10">non connectée</div></div>
+    <div class="dev sense"><div class="small">Verity Sense (avant-bras)</div><div class="big" id="hrSense">--</div><div class="small" id="stSense">non connecté</div></div>
+  </div>
+  <div id="warn" class="warn"></div>
+</div>
+
+<div class="card">
+  <div class="row">
+    <span>Durées (min) :</span>
+    <label>Repos <input id="d1" type="number" value="5" min="1"></label>
+    <label>Respiration guidée <input id="d2" type="number" value="5" min="1"></label>
+    <label>Repos naturel <input id="d3" type="number" value="4" min="1"></label>
+    <label>Cycle (s) inspire/expire <input id="cyc" type="number" value="5" min="2"></label>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button id="bStart" class="main" disabled>Démarrer la séance</button>
+    <button id="bStop" disabled>Arrêter</button>
+    <button id="bCsv" disabled>Exporter CSV</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div id="gauge"><div id="gaugeFill"></div></div>
+    <div><div class="big" id="phase">En attente</div><div id="timer" class="small"></div><div id="breath" style="font-size:1.4rem"></div></div>
+  </div>
+  <div class="small">Reste immobile, bras posé (le capteur optique est sensible aux mouvements).</div>
+</div>
+
+<div class="card">
+  <label class="small"><input type="checkbox" id="smooth" checked> Lisser la FC (moyenne sur 5 battements)</label>
+  <canvas id="cHR"></canvas>
+  <canvas id="cRM"></canvas>
+  <div class="small">Haut : fréquence cardiaque battement par battement. Bas : RMSSD glissant sur 60 s. Bleu = H10, orange = Verity Sense. Bandes grisées = phases.</div>
+</div>
+
+<div class="card">
+  <b>Résultats</b>
+  <div id="stats" class="small">Disponibles à la fin de la séance.</div>
+</div>
+
+<script>
+const COL={h10:'#1f6feb',sense:'#e8590c'};
+const S={ dev:{}, beats:{h10:[],sense:[]}, lastHR:{h10:null,sense:null}, rrSeen:{h10:0,sense:0},
+  running:false, t0:0, phases:[], timer:null, demo:null };
+const $=id=>document.getElementById(id);
+
+/* ---------- Bluetooth ---------- */
+async function connect(key, filters){
+  if(!navigator.bluetooth){ alert("Web Bluetooth indisponible : utilise Chrome sur Android ou ordinateur."); return; }
+  try{
+    const d=await navigator.bluetooth.requestDevice({filters, optionalServices:['heart_rate']});
+    const server=await d.gatt.connect();
+    const svc=await server.getPrimaryService('heart_rate');
+    const ch=await svc.getCharacteristic('heart_rate_measurement');
+    await ch.startNotifications();
+    ch.addEventListener('characteristicvaluechanged',e=>parseHR(key,e.target.value));
+    d.addEventListener('gattserverdisconnected',()=>{$('st'+cap(key)).textContent='déconnecté';S.dev[key]=false;updateStart();});
+    S.dev[key]=true; $('st'+cap(key)).textContent='connecté : '+d.name; updateStart();
+  }catch(err){ $('st'+cap(key)).textContent='échec : '+err.message; }
+}
+const cap=k=>k==='h10'?'H10':'Sense';
+$('bH10').onclick=()=>connect('h10',[{namePrefix:'Polar H10'}]);
+$('bSense').onclick=()=>connect('sense',[{namePrefix:'Polar Sense'},{namePrefix:'Polar Verity'}]);
+
+function parseHR(key,v){
+  const flags=v.getUint8(0); let i=1, hr;
+  if(flags&1){hr=v.getUint16(i,true);i+=2;} else {hr=v.getUint8(i);i+=1;}
+  if(flags&8) i+=2;
+  const rr=[];
+  if(flags&0x10){ while(i+1<v.byteLength){ rr.push(v.getUint16(i,true)/1024*1000); i+=2; } }
+  ingest(key,hr,rr);
+}
+
+function ingest(key,hr,rrs){
+  S.lastHR[key]=hr; $('hr'+cap(key)).textContent=hr;
+  S.rrSeen[key]+=rrs.length;
+  if(!S.running) return;
+  const t=(performance.now()-S.t0)/1000;
+  let after=0;
+  for(let k=rrs.length-1;k>=0;k--){          // dernier battement ~ instant de la notification
+    S.beats[key].push({t:t-after, rr:rrs[k]});
+    after+=rrs[k]/1000;
+  }
+  const b=S.beats[key]; const n=rrs.length;
+  if(n>1){ const tail=b.splice(b.length-n,n).sort((a,c)=>a.t-c.t); b.push(...tail); }
+}
+
+function updateStart(){ $('bStart').disabled = !(S.running===false && (S.dev.h10||S.dev.sense) ); }
+
+/* ---------- Séance ---------- */
+$('bStart').onclick=()=>{
+  const d=[+$('d1').value,+$('d2').value,+$('d3').value].map(x=>x*60);
+  const names=['Repos','Respiration guidée','Repos naturel'];
+  let s=0; S.phases=d.map((len,i)=>{const p={name:names[i],start:s,end:s+len};s+=len;return p;});
+  S.total=s; S.beats={h10:[],sense:[]}; S.rrSeen={h10:0,sense:0};
+  S.cyc=+$('cyc').value; S.t0=performance.now(); S.running=true; S.lastDraw=0;
+  $('bStart').disabled=true; $('bStop').disabled=false; $('bCsv').disabled=true; $('stats').textContent='Séance en cours…';
+  S.timer=setInterval(tick,200);
+};
+$('bStop').onclick=()=>finish();
+
+function tick(){
+  const t=(performance.now()-S.t0)/1000;
+  if(t>=S.total){ finish(); return; }
+  const p=S.phases.find(p=>t>=p.start&&t<p.end);
+  $('phase').textContent=p.name;
+  const left=Math.ceil(p.end-t);
+  $('timer').textContent='Temps restant dans la phase : '+Math.floor(left/60)+' min '+String(left%60).padStart(2,'0')+' s';
+  if(p.name==='Respiration guidée'){
+    const c=((t-p.start)%(2*S.cyc))/S.cyc; // 0..2
+    const lvl=c<1?c:2-c;
+    $('gaugeFill').style.height=(lvl*100)+'%';
+    $('breath').textContent=c<1?'Inspire ↑':'Expire ↓';
+  } else { $('gaugeFill').style.height='0'; $('breath').textContent=''; }
+  if(t-S.lastDraw>2){ S.lastDraw=t; drawAll(); checkRR(t); }
+}
+
+function checkRR(t){
+  let m='';
+  for(const k of ['h10','sense']) if(S.dev[k]&&t>20&&S.rrSeen[k]===0) m+=cap(k)==='H10'?"La H10 n'envoie pas d'intervalles RR. ":"Le Verity Sense n'envoie pas d'intervalles RR en Bluetooth standard (il faudra passer par son flux PPI). ";
+  $('warn').textContent=m;
+}
+
+function finish(){
+  if(!S.running) return;
+  S.running=false; clearInterval(S.timer); if(S.demo){clearInterval(S.demo);S.demo=null;}
+  $('phase').textContent='Séance terminée'; $('timer').textContent=''; $('breath').textContent=''; $('gaugeFill').style.height='0';
+  $('bStop').disabled=true; $('bCsv').disabled=false; updateStart();
+  drawAll(true); showStats();
+}
+
+/* ---------- Analyse ---------- */
+function annotate(beats){
+  const rr=beats.map(b=>b.rr);
+  beats.forEach((b,i)=>{
+    const nb=[]; for(let j=i-2;j<=i+2;j++) if(j!==i&&rr[j]!==undefined) nb.push(rr[j]);
+    nb.sort((a,c)=>a-c); const med=nb.length?nb[Math.floor(nb.length/2)]:b.rr;
+    b.ok = b.rr>=300 && b.rr<=2000 && Math.abs(b.rr-med)/med<0.25;
+  });
+  return beats;
+}
+function rmssd(list){ // list = battements consécutifs [{rr,ok}]
+  let s=0,n=0;
+  for(let i=1;i<list.length;i++) if(list[i].ok&&list[i-1].ok){ const d=list[i].rr-list[i-1].rr; s+=d*d; n++; }
+  return n>=5?Math.sqrt(s/n):null;
+}
+function meanHR(list){ const v=list.filter(b=>b.ok); return v.length?60000/(v.reduce((a,b)=>a+b.rr,0)/v.length):null; }
+function inRange(beats,a,b){ return beats.filter(x=>x.t>=a&&x.t<b); }
+
+function hrSeries(key){
+  const v=annotate(S.beats[key]).filter(b=>b.ok).map(b=>({x:b.t,y:60000/b.rr}));
+  if(!$('smooth').checked) return v;
+  return v.map((p,i)=>{ let s=0,n=0; for(let j=i-2;j<=i+2;j++) if(v[j]){s+=v[j].y;n++;} return {x:p.x,y:s/n}; });
+}
+function rmssdSeries(key,upTo){
+  const b=annotate(S.beats[key]); const out=[];
+  for(let t=30;t<=upTo;t+=5){ const w=inRange(b,t-60,t); const r=rmssd(w); if(r!==null) out.push({x:t,y:r}); }
+  return out;
+}
+
+function resample(series,total){ // 1 Hz, interpolation linéaire
+  const out=[]; let j=0;
+  for(let t=0;t<=total;t++){
+    while(j<series.length-2&&series[j+1].x<t) j++;
+    const a=series[j],b=series[j+1];
+    if(!a||!b||t<a.x||t>b.x){ out.push(null); continue; }
+    out.push(a.y+(b.y-a.y)*(t-a.x)/((b.x-a.x)||1));
+  }
+  return out;
+}
+function pearson(a,b){
+  const p=[]; for(let i=0;i<a.length;i++) if(a[i]!=null&&b[i]!=null) p.push([a[i],b[i]]);
+  if(p.length<10) return {r:null,n:p.length};
+  const ma=p.reduce((s,x)=>s+x[0],0)/p.length, mb=p.reduce((s,x)=>s+x[1],0)/p.length;
+  let sab=0,saa=0,sbb=0; p.forEach(([x,y])=>{sab+=(x-ma)*(y-mb);saa+=(x-ma)**2;sbb+=(y-mb)**2;});
+  return {r:sab/Math.sqrt(saa*sbb), n:p.length, mae:p.reduce((s,x)=>s+Math.abs(x[1]-x[0]),0)/p.length, bias:p.reduce((s,x)=>s+(x[1]-x[0]),0)/p.length};
+}
+
+function showStats(){
+  const f=(x,d=1)=>x==null?'–':x.toFixed(d);
+  let h='<table><tr><th>Phase</th><th>FC H10</th><th>FC Sense</th><th>Δ FC</th><th>RMSSD H10</th><th>RMSSD Sense</th><th>Δ RMSSD</th><th>Battements valides H10 / Sense</th></tr>';
+  const rows=[...S.phases, {name:'Séance entière',start:0,end:S.total}];
+  for(const p of rows){
+    const a=inRange(annotate(S.beats.h10),p.start,p.end), b=inRange(annotate(S.beats.sense),p.start,p.end);
+    const ha=meanHR(a),hb=meanHR(b),ra=rmssd(a),rb=rmssd(b);
+    const va=a.length?Math.round(100*a.filter(x=>x.ok).length/a.length):'–', vb=b.length?Math.round(100*b.filter(x=>x.ok).length/b.length):'–';
+    h+=`<tr><td>${p.name}</td><td>${f(ha)}</td><td>${f(hb)}</td><td>${ha&&hb?f(hb-ha):'–'}</td><td>${f(ra)}</td><td>${f(rb)}</td><td>${ra&&rb?f(rb-ra):'–'}</td><td>${va} % / ${vb} %</td></tr>`;
+  }
+  h+='</table>';
+  const A=resample(hrSeries('h10'),S.total), B=resample(hrSeries('sense'),S.total);
+  const c=pearson(A,B);
+  let best={lag:0,r:-2};
+  for(let lag=-5;lag<=5;lag++){ const Bs=B.map((_,i)=>B[i+lag]??null); const q=pearson(A,Bs); if(q.r!=null&&q.r>best.r) best={lag,r:q.r}; }
+  h+='<p>FC (rééchantillonnée à 1 Hz) : '+(c.r==null?'pas assez de données communes.':
+    `corrélation r = ${c.r.toFixed(3)}, écart moyen absolu = ${c.mae.toFixed(1)} bpm, biais Sense − H10 = ${c.bias.toFixed(1)} bpm (${c.n} points). Meilleur alignement avec un décalage du Sense de ${best.lag} s (r = ${best.r.toFixed(3)}).`)+'</p>';
+  h+='<p>Lecture rapide : un écart de FC de 1–2 bpm est très bon. Pour le RMSSD, le capteur optique a tendance à surestimer quand il y a du bruit ; compare surtout la <i>tendance</i> (baisse/hausse entre les phases) sur les deux appareils.</p>';
+  $('stats').innerHTML=h;
+}
+
+/* ---------- Graphiques ---------- */
+function drawChart(cv,series,ylabel,fixedMin){
+  const dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
+  cv.width=W*dpr; cv.height=H*dpr; const g=cv.getContext('2d'); g.scale(dpr,dpr); g.clearRect(0,0,W,H);
+  const L=44,R=8,T=18,B=22, xmax=Math.max(S.total||60, ...series.flatMap(s=>s.pts.map(p=>p.x)),60);
+  const ys=series.flatMap(s=>s.pts.map(p=>p.y));
+  let ymin=ys.length?Math.min(...ys):0, ymax=ys.length?Math.max(...ys):100; if(fixedMin!=null) ymin=Math.min(fixedMin,ymin);
+  const pad=(ymax-ymin)*0.1||5; ymin-=pad; ymax+=pad; if(fixedMin===0&&ymin<0) ymin=0;
+  const X=x=>L+(W-L-R)*x/xmax, Y=y=>T+(H-T-B)*(1-(y-ymin)/(ymax-ymin));
+  (S.phases||[]).forEach((p,i)=>{ if(i%2===0){g.fillStyle='#0000000d';g.fillRect(X(p.start),T,X(p.end)-X(p.start),H-T-B);}
+    g.fillStyle='#555';g.font='11px sans-serif';g.fillText(p.name,X(p.start)+3,T-5); });
+  g.strokeStyle='#ccc';g.fillStyle='#555';g.font='11px sans-serif';
+  for(let i=0;i<=4;i++){ const y=ymin+(ymax-ymin)*i/4; g.beginPath();g.moveTo(L,Y(y));g.lineTo(W-R,Y(y));g.stroke(); g.fillText(y.toFixed(0),4,Y(y)+4); }
+  for(let m=0;m*60<=xmax;m++) g.fillText(m+' min',X(m*60)-10,H-6);
+  g.save();g.translate(10,H/2);g.rotate(-Math.PI/2);g.fillText(ylabel,-20,0);g.restore();
+  series.forEach(s=>{ g.strokeStyle=s.color;g.lineWidth=1.8;g.beginPath();
+    s.pts.forEach((p,i)=>i?g.lineTo(X(p.x),Y(p.y)):g.moveTo(X(p.x),Y(p.y))); g.stroke(); });
+}
+function drawAll(final){
+  const up=final?S.total:(performance.now()-S.t0)/1000;
+  drawChart($('cHR'),[{pts:hrSeries('h10'),color:COL.h10},{pts:hrSeries('sense'),color:COL.sense}],'FC (bpm)');
+  drawChart($('cRM'),[{pts:rmssdSeries('h10',up),color:COL.h10},{pts:rmssdSeries('sense',up),color:COL.sense}],'RMSSD (ms)',0);
+}
+$('smooth').onchange=()=>drawAll(!S.running);
+window.addEventListener('resize',()=>drawAll(!S.running));
+
+/* ---------- Export ---------- */
+$('bCsv').onclick=()=>{
+  let c='appareil;temps_s;rr_ms;valide;phase\n';
+  for(const k of ['h10','sense']) annotate(S.beats[k]).forEach(b=>{
+    const p=S.phases.find(p=>b.t>=p.start&&b.t<p.end); c+=`${k};${b.t.toFixed(3)};${b.rr.toFixed(1)};${b.ok?1:0};${p?p.name:''}\n`; });
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([c],{type:'text/csv'}));
+  a.download='comparaison_h10_sense_'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.csv'; a.click();
+};
+
+/* ---------- Démo ---------- */
+$('bDemo').onclick=()=>{
+  S.dev.h10=S.dev.sense=true; $('stH10').textContent=$('stSense').textContent='simulation'; updateStart();
+  let th=0,ts=0.2; const t0=Date.now();
+  S.demo=setInterval(()=>{
+    const el=(Date.now()-t0)/1000;
+    const base=t=>900+60*Math.sin(2*Math.PI*t/10)*(t>300&&t<600?1.6:0.5);
+    while(th<el){ const rr=base(th)+(Math.random()-.5)*20; th+=rr/1000; ingest('h10',Math.round(60000/rr),[rr]); }
+    while(ts<el){ let rr=base(ts)+(Math.random()-.5)*50; if(Math.random()<0.03) rr*=1.5; ts+=rr/1000; ingest('sense',Math.round(60000/rr),[rr]); }
+  },300);
+};
+</script>
+</body>
+</html>
