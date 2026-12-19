@@ -3,18 +3,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Variabilité cardiaque en direct</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#f4f3ef">
+<meta name="theme-color" content="#12161c">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-  :root{--bg:#f4f3ef;--card:#fff;--txt:#1f2328;--mut:#6b7280;--line:#e3e1da;
-        --calme:#2e9e5b;--stable:#3a7bd5;--active:#e07b1f;--neutre:#8a8f98}
+  :root{--bg:#12161c;--card:#1b212a;--txt:#e8ebf0;color-scheme:dark;--mut:#98a2b0;--line:#2a323d;
+        --calme:#5fb89a;--stable:#6f9fe0;--active:#e0a15a;--neutre:#6b7380}
   *{box-sizing:border-box} body{margin:0 auto;background:var(--bg);color:var(--txt);
     font-family:system-ui,"Segoe UI",Roboto,sans-serif;padding:18px;max-width:1100px}
   header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
   h1{font-size:19px;margin:0}
-  .pill{font-size:13px;padding:5px 12px;border-radius:99px;background:#e8e6df;color:var(--mut)}
-  .pill.ok{background:#dff3e6;color:#1d6b3d}
+  .pill{font-size:13px;padding:5px 12px;border-radius:99px;background:#252c36;color:var(--mut)}
+  .pill.ok{background:#1f3a33;color:#7fd1b4}
 
   .banniere{border-radius:18px;padding:22px 26px;transition:background .6s,color .6s;min-height:170px}
   .banniere #bTitre{font-size:46px;font-weight:800;line-height:1.1}
@@ -22,17 +22,17 @@
   .banniere ul{list-style:none;padding:0;margin:16px 0 0;display:flex;gap:10px 22px;flex-wrap:wrap;font-size:16px}
   .banniere li{opacity:.75} .banniere li.ok{opacity:1;font-weight:700}
   #refInfo{font-size:14px;margin-top:12px;opacity:.9}
-  .n-net{background:#1f8a4c;color:#fff}
-  .n-probable{background:#a5dcb5;color:#10301b}
-  .n-progres{background:#d5e4f8;color:#14305a}
-  .n-non,.n-calibrage,.n-attente{background:#e9e7df;color:#3a3f47}
+  .n-net{background:#2f8a6e;color:#f0fff9}
+  .n-probable{background:#2a5a4b;color:#d3f5e8}
+  .n-progres{background:#243e5c;color:#d6e6fa}
+  .n-non,.n-calibrage,.n-attente{background:#232a33;color:#c3cad4}
 
   .outils{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
   button{font:inherit;font-size:15px;padding:9px 16px;border-radius:9px;border:1px solid var(--line);
-    background:var(--card);cursor:pointer} button:hover{background:#f1f0eb}
-  button.gros{font-size:19px;font-weight:700;padding:14px 26px;background:#2e9e5b;color:#fff;border-color:#2e9e5b}
-  button.gros:hover{background:#27874e} button.gros.actif{background:#c2410c;border-color:#c2410c}
-  button.fin{background:#1f2328;color:#fff;border-color:#1f2328}
+    background:var(--card);cursor:pointer;color:var(--txt)} button:hover{background:#252c36}
+  button.gros{font-size:19px;font-weight:700;padding:14px 26px;background:#5fb89a;color:#0e1a16;border-color:#5fb89a}
+  button.gros:hover{background:#4fa386} button.gros.actif{background:#c2410c;border-color:#c2410c}
+  button.fin{background:#2a323d;color:#e8ebf0;border-color:#3a4350}
   label.opt{font-size:15px;display:flex;align-items:center;gap:6px;padding:0 6px}
 
   .grille{display:grid;grid-template-columns:2fr 1fr;gap:14px}
@@ -43,9 +43,9 @@
   .guide{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
   #zoneGuide{width:100%;display:flex;justify-content:center;align-items:center;min-height:190px}
   .vj{display:flex;align-items:center;gap:22px}
-  #jauge{position:relative;width:64px;height:180px;border-radius:12px;background:#eceae3;border:1px solid var(--line);overflow:hidden;flex:none}
-  #jNiv{position:absolute;left:0;right:0;bottom:0;height:0;background:#2e9e5b}
-  #jauge i{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(0,0,0,.18)}
+  #jauge{position:relative;width:64px;height:180px;border-radius:12px;background:#252c36;border:1px solid var(--line);overflow:hidden;flex:none}
+  #jNiv{position:absolute;left:0;right:0;bottom:0;height:0;background:#5fb89a}
+  #jauge i{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(255,255,255,.18)}
   #jPhase{font-size:26px;font-weight:700;min-height:34px}
   #jSec{font-size:64px;font-weight:700;line-height:1;margin-top:2px}
   #jTxt{min-width:130px;text-align:left}
@@ -57,15 +57,16 @@
   .graphes h2{font-size:14px;margin:0 0 6px;color:var(--mut);font-weight:600}
   canvas{width:100%;height:230px;display:block}
   .note{font-size:13px;color:var(--mut);margin-top:14px;line-height:1.5}
-  .voile{position:fixed;inset:0;background:rgba(244,243,239,.98);display:none;align-items:flex-start;justify-content:center;z-index:10;padding:16px;overflow:auto}
+  .voile{position:fixed;inset:0;background:rgba(18,22,28,.98);display:none;align-items:flex-start;justify-content:center;z-index:10;padding:16px;overflow:auto}
   #fin{z-index:12} #fin .lien{display:block;width:100%;margin:8px 0;text-align:center;text-decoration:none;color:inherit}
   .boite{margin:auto}
-  .boite{background:#fff;border:1px solid var(--line);border-radius:18px;padding:26px;max-width:460px;width:100%}
+  .boite{background:#1b212a;border:1px solid var(--line);border-radius:18px;padding:26px;max-width:460px;width:100%}
   .boite h2{margin:0 0 14px;font-size:24px}
   .boite label{display:block;font-size:15px;margin:10px 0 4px;color:var(--mut)}
-  .boite input,.boite select{width:100%;font:inherit;font-size:17px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#fff}
+  .boite input,.boite select{width:100%;font:inherit;font-size:17px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#252c36;color:var(--txt)}
+  .boite input[type=checkbox]{width:auto;padding:0;flex:none;accent-color:#5fb89a}
   #listeProfils{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
-  #pErr{color:#b42318;min-height:20px;font-size:14px;margin-top:8px}
+  #pErr{color:#f08a7e;min-height:20px;font-size:14px;margin-top:8px}
   .boite button.gros{width:100%;margin-top:8px}
   #cohCard{margin-top:14px}
   #cohCard .tete{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
@@ -117,7 +118,7 @@
 </div></div>
 <header><h1>Variabilité cardiaque en direct</h1><span id="quije" class="pill"></span><span id="statut" class="pill">Connexion…</span></header>
 
-<div id="resBarre" class="card" style="display:none;margin:8px 0;position:sticky;top:0;z-index:6"><div style="display:flex;gap:12px;align-items:center"><div style="width:30px;height:84px;flex:none;position:relative;background:#eceae3;border:1px solid #e3e1da;border-radius:8px;overflow:hidden"><div id="miniJauge" style="position:absolute;left:0;right:0;bottom:0;height:0;background:#2e9e5b"></div></div><div style="flex:1"><div id="resTxt"></div><div id="miniConsigne" style="font-weight:700;margin-top:4px"></div></div></div><div style="height:6px;background:#e5e7eb;border-radius:3px;margin-top:8px"><div id="resProg" style="height:6px;border-radius:3px;background:#2e9e5b;width:0"></div></div></div>
+<div id="resBarre" class="card" style="display:none;margin:8px 0;position:sticky;top:0;z-index:6"><div style="display:flex;gap:12px;align-items:center"><div style="width:30px;height:84px;flex:none;position:relative;background:#252c36;border:1px solid #2a323d;border-radius:8px;overflow:hidden"><div id="miniJauge" style="position:absolute;left:0;right:0;bottom:0;height:0;background:#5fb89a"></div></div><div style="flex:1"><div id="resTxt"></div><div id="miniConsigne" style="font-weight:700;margin-top:4px"></div></div></div><div style="height:6px;background:#2a323d;border-radius:3px;margin-top:8px"><div id="resProg" style="height:6px;border-radius:3px;background:#5fb89a;width:0"></div></div></div>
 <div id="banniere" class="banniere n-attente">
   <div id="bTitre">En attente…</div>
   <div id="bSous">En attente des battements de la ceinture.</div>
@@ -194,7 +195,7 @@
 <script src="rapport.js"></script>
 <script>
 const etat=new VFC.Etat(90,60); etat.statut='Non connecté';
-const COUL={calme:'#2e9e5b',stable:'#3a7bd5',active:'#e07b1f',calibrage:'#8a8f98',attente:'#8a8f98'};
+const COUL={calme:'#5fb89a',stable:'#6f9fe0',active:'#e0a15a',calibrage:'#6b7380',attente:'#6b7380'};
 const TXT={calme:'Plus calme',stable:'Stable',active:'Plus activé',calibrage:'Calibrage…',attente:'En attente…'};
 const $=id=>document.getElementById(id);
 let exercice=false, AC=null, osc=null, gain=null, phasePrec='', niveauPrec='attente';
@@ -231,7 +232,7 @@ function tracer(cv,pts,couleur,ref,zeroBase,bornes,bande){
   cv.width=W*dpr; cv.height=H*dpr;
   const c=cv.getContext('2d'); c.scale(dpr,dpr); c.clearRect(0,0,W,H);
   const g={l:42,r:8,t:8,b:22};
-  c.font='12px system-ui,sans-serif'; c.fillStyle='#6b7280'; c.strokeStyle='#e3e1da';
+  c.font='12px system-ui,sans-serif'; c.fillStyle='#98a2b0'; c.strokeStyle='#2a323d';
   if(pts.length<2){c.fillText('en attente de données…',g.l+10,H/2);return;}
   const tmax=pts[pts.length-1][0], span=Math.max(60,Math.min(300,tmax)), tmin=tmax-span;
   let vals=pts.map(p=>p[1]); if(ref)vals.push(ref); if(bande)vals.push(bande.bas,bande.haut);
@@ -242,8 +243,8 @@ function tracer(cv,pts,couleur,ref,zeroBase,bornes,bande){
     c.beginPath();c.moveTo(g.l,y);c.lineTo(W-g.r,y);c.stroke();c.fillText(Math.round(v),4,y+4);}
   c.fillText('il y a '+Math.round(span)+' s',g.l,H-5); c.fillText('maintenant',W-g.r-62,H-5);
   if(bande){const y1=Y(bande.haut),y2=Y(bande.bas); c.fillStyle='rgba(120,120,120,0.14)';
-    c.fillRect(g.l,y1,W-g.l-g.r,y2-y1); c.fillStyle='#6b7280'; c.fillText('habituel pour l\'âge',g.l+6,y1+14);}
-  if(ref){c.setLineDash([6,5]);c.strokeStyle='#6b7280';c.beginPath();c.moveTo(g.l,Y(ref));
+    c.fillRect(g.l,y1,W-g.l-g.r,y2-y1); c.fillStyle='#98a2b0'; c.fillText('habituel pour l\'âge',g.l+6,y1+14);}
+  if(ref){c.setLineDash([6,5]);c.strokeStyle='#98a2b0';c.beginPath();c.moveTo(g.l,Y(ref));
     c.lineTo(W-g.r,Y(ref));c.stroke();c.setLineDash([]);}
   c.strokeStyle=couleur;c.lineWidth=2.5;c.lineJoin='round';c.beginPath();
   pts.forEach((p,i)=>{const x=X(p[0]),y=Y(p[1]);i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();
@@ -251,13 +252,13 @@ function tracer(cv,pts,couleur,ref,zeroBase,bornes,bande){
 
 /* ---------- carte Cohérence ---------- */
 const NOM_COH=['Le cœur cherche son rythme','Le cœur commence à suivre','Le cœur suit le rythme'];
-const COL_COH=['#6b7280','#3a7bd5','#1f8a4c'];
+const COL_COH=['#98a2b0','#6f9fe0','#5fb89a'];
 function tracerCoh(cv,cb,cyc,simple){
   const dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
   cv.width=W*dpr; cv.height=H*dpr;
   const c=cv.getContext('2d'); c.scale(dpr,dpr); c.clearRect(0,0,W,H);
   const g={l:simple?10:42,r:10,t:simple?14:26,b:simple?8:22}, SPAN=360;
-  c.font='12px system-ui,sans-serif'; c.fillStyle='#6b7280'; c.strokeStyle='#e3e1da';
+  c.font='12px system-ui,sans-serif'; c.fillStyle='#98a2b0'; c.strokeStyle='#2a323d';
   if(!cb||cb.t.length<4){c.fillText('en attente de données…',g.l+10,H/2);return;}
   const hr=cb.hr, t=cb.t;
   let lo=Math.min(...hr), hi=Math.max(...hr);
@@ -268,10 +269,10 @@ function tracerCoh(cv,cb,cyc,simple){
     c.fillText('il y a 6 min',g.l,H-5); c.fillText('maintenant',W-g.r-62,H-5);}
   // repères du rythme du guide (dernière minute) : une vague attendue par cycle
   const T=60/Math.max(3,cyc||6);
-  c.save(); c.setLineDash([3,4]); c.strokeStyle='#b8b5ab';
+  c.save(); c.setLineDash([3,4]); c.strokeStyle='#3a4350';
   for(let k=0;k*T<=60;k++){const x=X(-k*T); c.beginPath(); c.moveTo(x,g.t-6); c.lineTo(x,H-g.b); c.stroke();}
   c.restore();
-  if(!simple){c.fillStyle='#6b7280'; c.textAlign='right';
+  if(!simple){c.fillStyle='#98a2b0'; c.textAlign='right';
     c.fillText('pointillés : 1 cycle = '+T.toFixed(0)+' s',W-g.r,g.t-10); c.textAlign='left';}
   // courbe
   c.strokeStyle='#c2410c'; c.lineWidth=simple?3.5:2.5; c.lineJoin='round'; c.beginPath();
@@ -283,10 +284,10 @@ function tracerCoh(cv,cb,cyc,simple){
     const amp=hr[imax]-hr[imin];
     if(amp>=3){
       const x=X(t[imin])-14, y1=Y(hr[imax]), y2=Y(hr[imin]);
-      c.strokeStyle='#374151'; c.fillStyle='#374151'; c.lineWidth=1.5;
+      c.strokeStyle='#c3cad4'; c.fillStyle='#c3cad4'; c.lineWidth=1.5;
       c.beginPath(); c.moveTo(x,y1); c.lineTo(x,y2); c.stroke();
       [[y1,1],[y2,-1]].forEach(([y,d])=>{c.beginPath(); c.moveTo(x,y); c.lineTo(x-4,y+6*d); c.lineTo(x+4,y+6*d); c.closePath(); c.fill();});
-      if(!simple){c.font='13px system-ui,sans-serif'; c.fillStyle='#374151';
+      if(!simple){c.font='13px system-ui,sans-serif'; c.fillStyle='#c3cad4';
         c.fillText('↕ amplitude de la dernière vague : '+amp.toFixed(0)+' bpm',g.l+8,g.t+14);}
     }
   }
@@ -397,8 +398,8 @@ async function maj(){
     majCoh(d);
 
     const col_=(i,k)=>d.hist.filter(h=>h[i]!=null).map(h=>[h[0],h[i]*k]);
-    tracer($('gA'),col_(3,1),'#7c3aed',d.ref_amp,true);
-    tracer($('gS'),col_(4,100),'#0e7490',null,false,[0,100]);
+    tracer($('gA'),col_(3,1),'#a78bfa',d.ref_amp,true);
+    tracer($('gS'),col_(4,100),'#3fb3cf',null,false,[0,100]);
     tracer($('gR'),col_(1,1),COUL.calme,d.ref,true,null,d.norme);
     tracer($('gF'),col_(2,1),'#c2410c',null,false);
   }catch(err){
@@ -546,28 +547,28 @@ function histPartagerPdf(blob,nom){
 function histTrace(cv,pts,coul,titre){
   const dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; cv.width=W*dpr; cv.height=H*dpr;
   const c=cv.getContext('2d'); c.scale(dpr,dpr); c.clearRect(0,0,W,H);
-  c.fillStyle='#374151'; c.font='bold 13px system-ui'; c.fillText(titre,4,14);
-  const v=pts.filter(p=>p.v!=null&&!isNaN(p.v)); if(!v.length){ c.fillStyle='#6b7280'; c.font='12px system-ui'; c.fillText('Pas encore de donnée',8,H/2+10); return; }
+  c.fillStyle='#c3cad4'; c.font='bold 13px system-ui'; c.fillText(titre,4,14);
+  const v=pts.filter(p=>p.v!=null&&!isNaN(p.v)); if(!v.length){ c.fillStyle='#98a2b0'; c.font='12px system-ui'; c.fillText('Pas encore de donnée',8,H/2+10); return; }
   let lo=Math.min(...v.map(p=>p.v)), hi=Math.max(...v.map(p=>p.v)); if(hi-lo<1){hi+=1;lo-=1;} const pad=(hi-lo)*0.2; lo-=pad; hi+=pad;
   const g={l:34,r:18,t:24,b:20}, X=i=>pts.length===1?g.l+(W-g.l-g.r)/2:g.l+(W-g.l-g.r)*i/(pts.length-1), Y=y=>H-g.b-(y-lo)/(hi-lo)*(H-g.t-g.b);
-  c.strokeStyle='#e5e7eb'; c.fillStyle='#6b7280'; c.font='10px system-ui'; c.lineWidth=1;
+  c.strokeStyle='#2a323d'; c.fillStyle='#98a2b0'; c.font='10px system-ui'; c.lineWidth=1;
   for(let k=0;k<=3;k++){ const y=lo+(hi-lo)*k/3; c.beginPath(); c.moveTo(g.l,Y(y)); c.lineTo(W-g.r,Y(y)); c.stroke(); c.fillText(Math.round(y),2,Y(y)+3); }
   c.strokeStyle=coul; c.lineWidth=2; c.beginPath(); let d=false;
   pts.forEach((p,i)=>{ if(p.v==null||isNaN(p.v)) return; if(!d){c.moveTo(X(i),Y(p.v)); d=true;} else c.lineTo(X(i),Y(p.v)); }); c.stroke();
-  pts.forEach((p,i)=>{ if(p.v==null||isNaN(p.v)) return; c.beginPath(); c.arc(X(i),Y(p.v),4,0,7); c.fillStyle=p.c?'#fff':coul; c.fill(); c.lineWidth=2; c.stroke(); });
-  c.fillStyle='#6b7280'; c.textAlign='center'; pts.forEach((p,i)=>{ if(pts.length<=7||i%Math.ceil(pts.length/7)===0) c.fillText(p.lab,X(i),H-4); }); c.textAlign='left';
+  pts.forEach((p,i)=>{ if(p.v==null||isNaN(p.v)) return; c.beginPath(); c.arc(X(i),Y(p.v),4,0,7); c.fillStyle=p.c?'#1b212a':coul; c.fill(); c.lineWidth=2; c.stroke(); });
+  c.fillStyle='#98a2b0'; c.textAlign='center'; pts.forEach((p,i)=>{ if(pts.length<=7||i%Math.ceil(pts.length/7)===0) c.fillText(p.lab,X(i),H-4); }); c.textAlign='left';
 }
 function histAfficher(nom){
   const h=histLire().filter(s=>s.nom===nom).sort((a,b)=>a.date<b.date?-1:1), z=$('hDetail'); z.innerHTML='';
   const jj=d=>{const x=new Date(d); return String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0');};
   const t=document.createElement('h3'); t.textContent=nom+' · '+h.length+' séance'+(h.length>1?'s':''); t.style.margin='14px 0 6px'; z.appendChild(t);
-  [['RMSSD au repos (ms)','#2e7d4f',s=>{const r=histRepos(s);return r?r.m.rm:null;}],['FC au repos (bpm)','#be3c1e',s=>{const r=histRepos(s);return r?r.m.fc:null;}],
-   ['Écart RMSSD après moins avant (ms)','#1e6eb4',s=>s.avant&&s.apres?s.apres.rm-s.avant.rm:null]].forEach(([titre,coul,f])=>{
+  [['RMSSD au repos (ms)','#5fb89a',s=>{const r=histRepos(s);return r?r.m.rm:null;}],['FC au repos (bpm)','#e5704f',s=>{const r=histRepos(s);return r?r.m.fc:null;}],
+   ['Écart RMSSD après moins avant (ms)','#5aa0e0',s=>s.avant&&s.apres?s.apres.rm-s.avant.rm:null]].forEach(([titre,coul,f])=>{
     const cv=document.createElement('canvas'); cv.style.cssText='width:100%;height:130px;display:block;margin:4px 0'; z.appendChild(cv);
     requestAnimationFrame(()=>histTrace(cv,h.map(s=>({v:f(s),c:(histRepos(s)||{}).c,lab:jj(s.date)})),coul,titre)); });
   const n=document.createElement('p'); n.className='note'; n.style.marginTop='2px'; n.textContent='Points creux : séance sans phase « avant » (valeur de la séance entière, moins comparable).'; z.appendChild(n);
   const tb=document.createElement('div'); tb.style.cssText='font-size:13px;margin-top:8px'; z.appendChild(tb);
-  h.slice().reverse().forEach(s=>{ const r=histRepos(s), row=document.createElement('div'); row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-top:1px solid #e5e7eb';
+  h.slice().reverse().forEach(s=>{ const r=histRepos(s), row=document.createElement('div'); row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-top:1px solid #2a323d';
     const d=s.avant&&s.apres?((s.apres.rm-s.avant.rm>0?'+':'')+(s.apres.rm-s.avant.rm).toFixed(1)+' ms'):'–';
     row.innerHTML='<span>'+jj(s.date)+' · '+Math.round(s.duree/60)+' min'+(s.type==='resonance'?' · résonance'+(s.resonance&&s.resonance.retenu!=null?' '+s.resonance.retenu.toFixed(1).replace('.',',')+'/min':''):'')+'<br><small>repos '+(r?Math.round(r.m.fc)+' bpm, '+r.m.rm.toFixed(1)+' ms'+(r.c?' *':''):'–')+' · après-avant '+d+'</small></span>';
     const x=document.createElement('button'); x.textContent='Supprimer'; x.style.padding='6px 10px';
@@ -662,8 +663,8 @@ function dessinerPiste(ti,te){
   const c=cv.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0); c.clearRect(0,0,W,H);
   const now=performance.now()/1000, PAS=5, FUT=15, xn=W*PAS/(PAS+FUT);
   const X=u=>xn+(u-now)/(PAS+FUT)*W, Yg=v=>14+(1-v)*(H-48);
-  c.fillStyle='#6b7280'; c.font='12px system-ui,sans-serif';
-  c.strokeStyle='#e3e1da'; c.lineWidth=1; [0,0.5,1].forEach(v=>{c.beginPath();c.moveTo(0,Yg(v));c.lineTo(W,Yg(v));c.stroke();});
+  c.fillStyle='#98a2b0'; c.font='12px system-ui,sans-serif';
+  c.strokeStyle='#2a323d'; c.lineWidth=1; [0,0.5,1].forEach(v=>{c.beginPath();c.moveTo(0,Yg(v));c.lineTo(W,Yg(v));c.stroke();});
   c.fillText('poumons pleins',4,Yg(1)-3); c.fillText('poumons vides',4,Yg(0)+13);
   // cœur en direct : fréquence instantanée (FC = 60000 / RR), calée sur l'horloge d'arrivée des paquets
   const n=etat.t.length;
@@ -673,18 +674,18 @@ function dessinerPiste(ti,te){
     if(pts.length>2){
       const m=pts.reduce((a,p)=>a+p[1],0)/pts.length, dev=Math.max(5,1.2*Math.max(...pts.map(p=>Math.abs(p[1]-m))));
       const Yh=v=>14+(H-48)/2-(v-m)/dev*((H-48)/2);
-      c.strokeStyle='#e07b1f'; c.lineWidth=2; c.lineJoin='round'; c.beginPath();
+      c.strokeStyle='#e0a15a'; c.lineWidth=2; c.lineJoin='round'; c.beginPath();
       pts.forEach((p,i)=>{const x=X(p[0]),y=Yh(p[1]); i?c.lineTo(x,y):c.moveTo(x,y);}); c.stroke();
     }
   }
   // courbe guide
-  c.strokeStyle='#2e9e5b'; c.lineWidth=4; c.lineJoin='round'; c.beginPath();
+  c.strokeStyle='#5fb89a'; c.lineWidth=4; c.lineJoin='round'; c.beginPath();
   for(let u=now-PAS;u<=now+FUT;u+=0.1){const x=X(u),y=Yg(niveauGuide(u,ti,te)); u===now-PAS?c.moveTo(x,y):c.lineTo(x,y);} c.stroke();
   // maintenant
-  c.setLineDash([4,4]); c.strokeStyle='#6b7280'; c.lineWidth=1; c.beginPath(); c.moveTo(xn,6); c.lineTo(xn,H-22); c.stroke(); c.setLineDash([]);
-  c.fillStyle='#2e9e5b'; c.beginPath(); c.arc(xn,Yg(niveauGuide(now,ti,te)),7,0,6.283); c.fill();
-  c.fillStyle='#6b7280'; c.fillText('maintenant',Math.max(2,xn-30),H-5);
-  c.fillStyle='#2e9e5b'; c.fillText('guide',W-70,H-5); c.fillStyle='#e07b1f'; c.fillText('votre cœur',W-140,H-5);
+  c.setLineDash([4,4]); c.strokeStyle='#98a2b0'; c.lineWidth=1; c.beginPath(); c.moveTo(xn,6); c.lineTo(xn,H-22); c.stroke(); c.setLineDash([]);
+  c.fillStyle='#5fb89a'; c.beginPath(); c.arc(xn,Yg(niveauGuide(now,ti,te)),7,0,6.283); c.fill();
+  c.fillStyle='#98a2b0'; c.fillText('maintenant',Math.max(2,xn-30),H-5);
+  c.fillStyle='#5fb89a'; c.fillText('guide',W-70,H-5); c.fillStyle='#e0a15a'; c.fillText('votre cœur',W-140,H-5);
 }
 function anim(){
   const ti=Math.max(1,parseFloat($('tIns').value)||4), te=Math.max(1,parseFloat($('tExp').value)||6), T=ti+te;
@@ -697,7 +698,7 @@ function anim(){
     if(t<ti){s=0.5-0.5*Math.cos(Math.PI*t/ti); phase='ins'; sec=Math.ceil(ti-t);}
     else{s=0.5+0.5*Math.cos(Math.PI*(t-ti)/te); phase='exp'; sec=Math.ceil(T-t);}
     const mot=phase==='ins'?'Inspirez':'Expirez', txt=mot+(phase==='ins'?' (ventre) · ':' lentement · ')+sec;
-    const coul=phase==='ins'?'#2e9e5b':'#3a7bd5';
+    const coul=phase==='ins'?'#5fb89a':'#6f9fe0';
     niveau(s); $('jNiv').style.background=coul; $('jPhase').textContent=mot; $('jPhase').style.color=coul; $('jSec').textContent=sec;
     $('consigne').style.display=piste?'block':'none'; $('consigne').textContent=txt;
     const mj=$('miniJauge'); if(mj){ mj.style.height=(s*100).toFixed(1)+'%'; mj.style.background=coul; $('miniConsigne').textContent=txt; }

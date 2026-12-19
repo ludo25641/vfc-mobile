@@ -3,36 +3,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mobilité – douleur et amplitude</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#f4f3ef">
+<meta name="theme-color" content="#12161c">
 <link rel="icon" href="icon-192.png">
 <style>
-  :root{--bg:#f4f3ef;--card:#fff;--txt:#1f2328;--mut:#6b7280;--line:#e3e1da;--vert:#2e9e5b}
+  :root{--bg:#12161c;--card:#1b212a;--txt:#e8ebf0;color-scheme:dark;--mut:#98a2b0;--line:#2a323d;--vert:#5fb89a}
   *{box-sizing:border-box} body{margin:0 auto;background:var(--bg);color:var(--txt);font-family:system-ui,"Segoe UI",Roboto,sans-serif;padding:16px;max-width:640px}
   header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
   h1{font-size:20px;margin:0} h2{font-size:17px;margin:0 0 8px} h3{font-size:15px;margin:14px 0 6px}
-  a.retour{font-size:14px;color:#1d6b3d;text-decoration:none;padding:6px 12px;border-radius:99px;background:#dff3e6}
+  a.retour{font-size:14px;color:#7fd1b4;text-decoration:none;padding:6px 12px;border-radius:99px;background:#1f3a33}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
   label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
-  input,select{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#fff}
-  button{font:inherit;font-size:15px;padding:10px 16px;border-radius:9px;border:1px solid var(--line);background:var(--card);cursor:pointer}
-  button.gros{width:100%;font-size:17px;font-weight:700;padding:13px;margin-top:14px;background:var(--vert);color:#fff;border-color:var(--vert)}
+  input,select{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#252c36;color:var(--txt)}
+  button{font:inherit;font-size:15px;padding:10px 16px;border-radius:9px;border:1px solid var(--line);background:var(--card);cursor:pointer;color:var(--txt)}
+  button.gros{width:100%;font-size:17px;font-weight:700;padding:13px;margin-top:14px;background:var(--vert);color:#0e1a16;border-color:var(--vert)}
   .note{font-size:13px;color:var(--mut);line-height:1.45;margin:6px 0}
   .ligne{display:flex;gap:8px;align-items:center}
   .attente{border-top:1px solid var(--line);padding:12px 0}
   .attente:first-of-type{border-top:0}
-  .ok{color:#1d6b3d;font-weight:600} .ko{color:#8a5a14}
+  .ok{color:#7fd1b4;font-weight:600} .ko{color:#e0a15a}
   .rangee{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
   .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
   canvas{width:100%;height:130px;display:block;margin:4px 0}
 </style></head><body>
 <header><h1>🦴 Mobilité</h1><a class="retour" href="index.html">← Cohérence cardiaque</a></header>
 <p class="note">Journal de la douleur et de l'amplitude d'un mouvement, avant et après le travail de respiration. Les valeurs sont saisies à la main. Si la personne a fait une séance de cohérence cardiaque entre les deux, elle est retrouvée automatiquement et ses chiffres cardiaques s'ajoutent.</p>
-
-<div class="card">
-  <h2>Séance rehab individuelle (45 min)</h2>
-  <p class="note">Déroulé guidé en 3 étapes (mobilisation, activation, intégration) : ceinture Polar H10 toute la séance, repos de début et de fin, bilan et rapport.</p>
-  <button class="gros" style="margin-top:6px" onclick="location.href='seance.html'">▶ Ouvrir la séance guidée</button>
-</div>
 
 <div class="card" id="cNouv">
   <h2>Nouvelle mesure : avant</h2>
@@ -72,7 +66,6 @@ const $=id=>document.getElementById(id);
 const CLE='vfc_mobilite';
 function lire(){ try{ return JSON.parse(localStorage.getItem(CLE)||'[]'); }catch(e){ return []; } }
 function ecrire(l){ try{ localStorage.setItem(CLE,JSON.stringify(l)); return true; }catch(e){ return false; } }
-function lireRehab(){ try{ return JSON.parse(localStorage.getItem('vfc_seances_rehab')||'[]'); }catch(e){ return []; } }
 function histCoeur(){ try{ return JSON.parse(localStorage.getItem('vfc_historique')||'[]'); }catch(e){ return []; } }
 const jj=d=>{const x=new Date(d); return String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0');};
 const hhmm=d=>{const x=new Date(d); return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0');};
@@ -141,22 +134,22 @@ function montrerResultat(r){
 function trace(cv,pts,coul,titre){
   const dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; cv.width=W*dpr; cv.height=H*dpr;
   const c=cv.getContext('2d'); c.scale(dpr,dpr); c.clearRect(0,0,W,H);
-  c.fillStyle='#374151'; c.font='bold 13px system-ui'; c.fillText(titre,4,14);
-  const v=pts.filter(p=>p.v!=null&&!isNaN(p.v)); if(!v.length){ c.fillStyle='#6b7280'; c.font='12px system-ui'; c.fillText('Pas encore de donnée',8,H/2+10); return; }
+  c.fillStyle='#c3cad4'; c.font='bold 13px system-ui'; c.fillText(titre,4,14);
+  const v=pts.filter(p=>p.v!=null&&!isNaN(p.v)); if(!v.length){ c.fillStyle='#98a2b0'; c.font='12px system-ui'; c.fillText('Pas encore de donnée',8,H/2+10); return; }
   let lo=Math.min(0,...v.map(p=>p.v)), hi=Math.max(0,...v.map(p=>p.v)); if(hi-lo<1){hi+=1;lo-=1;} const pad=(hi-lo)*0.2; lo-=pad; hi+=pad;
   const g={l:34,r:18,t:24,b:20}, X=i=>pts.length===1?g.l+(W-g.l-g.r)/2:g.l+(W-g.l-g.r)*i/(pts.length-1), Y=y=>H-g.b-(y-lo)/(hi-lo)*(H-g.t-g.b);
-  c.strokeStyle='#e5e7eb'; c.fillStyle='#6b7280'; c.font='10px system-ui'; c.lineWidth=1;
+  c.strokeStyle='#2a323d'; c.fillStyle='#98a2b0'; c.font='10px system-ui'; c.lineWidth=1;
   for(let k=0;k<=3;k++){ const y=lo+(hi-lo)*k/3; c.beginPath(); c.moveTo(g.l,Y(y)); c.lineTo(W-g.r,Y(y)); c.stroke(); c.fillText(Math.round(y*10)/10,2,Y(y)+3); }
-  c.strokeStyle='#9ca3af'; c.setLineDash([4,4]); c.beginPath(); c.moveTo(g.l,Y(0)); c.lineTo(W-g.r,Y(0)); c.stroke(); c.setLineDash([]);
+  c.strokeStyle='#6b7380'; c.setLineDash([4,4]); c.beginPath(); c.moveTo(g.l,Y(0)); c.lineTo(W-g.r,Y(0)); c.stroke(); c.setLineDash([]);
   c.strokeStyle=coul; c.lineWidth=2; c.beginPath(); let d=false;
   pts.forEach((p,i)=>{ if(p.v==null||isNaN(p.v)) return; if(!d){c.moveTo(X(i),Y(p.v)); d=true;} else c.lineTo(X(i),Y(p.v)); }); c.stroke();
   pts.forEach((p,i)=>{ if(p.v==null||isNaN(p.v)) return; c.beginPath(); c.arc(X(i),Y(p.v),4,0,7); c.fillStyle=coul; c.fill(); });
-  c.fillStyle='#6b7280'; c.textAlign='center'; pts.forEach((p,i)=>{ if(pts.length<=7||i%Math.ceil(pts.length/7)===0) c.fillText(p.lab,X(i),H-4); }); c.textAlign='left';
+  c.fillStyle='#98a2b0'; c.textAlign='center'; pts.forEach((p,i)=>{ if(pts.length<=7||i%Math.ceil(pts.length/7)===0) c.fillText(p.lab,X(i),H-4); }); c.textAlign='left';
 }
 function affichePersonne(nom){
   const h=lire().filter(r=>r.nom===nom&&r.apres).sort((a,b)=>a.tAvant<b.tAvant?-1:1), z=$('hDetail'); z.innerHTML='';
   const t=document.createElement('h3'); t.textContent=nom+' · '+h.length+' mesure'+(h.length>1?'s':''); z.appendChild(t);
-  [['Douleur : après moins avant (sur 10)','#a04bb0',r=>VFCMobilite.variations(r).douleur],['Amplitude : après moins avant','#c27a12',r=>VFCMobilite.variations(r).amp],['RMSSD : après moins avant (ms), ceinture','#2e7d4f',r=>VFCMobilite.variations(r).rm]].forEach(([titre,coul,f])=>{
+  [['Douleur : après moins avant (sur 10)','#c58bd4',r=>VFCMobilite.variations(r).douleur],['Amplitude : après moins avant','#e0a15a',r=>VFCMobilite.variations(r).amp],['RMSSD : après moins avant (ms), ceinture','#5fb89a',r=>VFCMobilite.variations(r).rm]].forEach(([titre,coul,f])=>{
     const cv=document.createElement('canvas'); z.appendChild(cv); requestAnimationFrame(()=>trace(cv,h.map(r=>({v:f(r),lab:jj(r.tAvant)})),coul,titre)); });
   h.slice().reverse().forEach(r=>{
     const v=VFCMobilite.variations(r), row=document.createElement('div'); row.className='rangee';
@@ -177,11 +170,11 @@ function dessinerHisto(){
 }
 function tout(){ remplirListes(); dessinerAttente(); dessinerHisto(); }
 
-$('hExport').onclick=()=>{ const blob=new Blob([JSON.stringify({vfc_mobilite:1,mesures:lire(),seances_rehab:lireRehab()})],{type:'application/json'}), a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-  a.download='mobilite_vfc_'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); a.remove(); try{ localStorage.setItem('vfc_derniere_sauvegarde',String(Date.now())); }catch(e){} };
+$('hExport').onclick=()=>{ const blob=new Blob([JSON.stringify({vfc_mobilite:1,mesures:lire()})],{type:'application/json'}), a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='mobilite_vfc_'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); a.remove(); };
 $('hImport').onclick=()=>$('hFile').click();
 $('hFile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{ const j=JSON.parse(await f.text()); const l=lire(), ids=new Set(l.map(r=>r.id)); let n=0;
-    (j.mesures||[]).forEach(r=>{ if(r&&r.id&&r.nom&&!ids.has(r.id)){ l.push(r); n++; } }); ecrire(l); const r=lireRehab(), vus=new Set(r.map(s=>s.id)); let m=0; (j.seances_rehab||[]).forEach(s=>{ if(s&&s.id&&s.nom&&s.date&&s.avant&&s.apres&&!vus.has(s.id)){ r.push(s); m++; } }); localStorage.setItem('vfc_seances_rehab',JSON.stringify(r)); alert(n+' mesure(s) et '+m+' séance(s) rehab ajoutée(s).'); tout(); }catch(err){ alert('Fichier non reconnu.'); } e.target.value=''; };
+    (j.mesures||[]).forEach(r=>{ if(r&&r.id&&r.nom&&!ids.has(r.id)){ l.push(r); n++; } }); ecrire(l); alert(n+' mesure(s) ajoutée(s).'); tout(); }catch(err){ alert('Fichier non reconnu.'); } e.target.value=''; };
 tout();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
