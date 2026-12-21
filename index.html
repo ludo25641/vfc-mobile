@@ -79,6 +79,12 @@
   #cohCard.plein .cvw{flex:1;height:auto;min-height:0}
   #cohCard.plein #cohNum{display:none}
   #cohCard.plein #cohLabel{font-size:42px;text-align:center}
+  #minBarre{display:none;position:sticky;top:0;z-index:9;margin:8px 0}
+  #minTps{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums}
+  #minFond{height:8px;background:#2a323d;border-radius:4px;margin-top:6px}
+  #minProg{height:8px;border-radius:4px;width:0}
+  #cohCard.plein.avecMin{padding-top:140px}
+  body.pleinMin #minBarre{position:fixed;left:10px;right:10px;top:0}
   @media(max-width:760px){.grille,.graphes{grid-template-columns:1fr} .banniere #bTitre{font-size:34px}}
 </style></head><body>
 <div id="profil" class="voile"><div class="boite">
@@ -119,6 +125,7 @@
 <header><h1>Variabilité cardiaque en direct</h1><span id="quije" class="pill"></span><span id="statut" class="pill">Connexion…</span></header>
 
 <div id="resBarre" class="card" style="display:none;margin:8px 0;position:sticky;top:0;z-index:6"><div style="display:flex;gap:12px;align-items:center"><div style="width:30px;height:84px;flex:none;position:relative;background:#252c36;border:1px solid #2a323d;border-radius:8px;overflow:hidden"><div id="miniJauge" style="position:absolute;left:0;right:0;bottom:0;height:0;background:#5fb89a"></div></div><div style="flex:1"><div id="resTxt"></div><div id="miniConsigne" style="font-weight:700;margin-top:4px"></div></div></div><div style="height:6px;background:#2a323d;border-radius:3px;margin-top:8px"><div id="resProg" style="height:6px;border-radius:3px;background:#5fb89a;width:0"></div></div></div>
+<div id="minBarre" class="card"><div id="minTitre"></div><div id="minTps"></div><div id="minFond"><div id="minProg"></div></div></div>
 <div id="banniere" class="banniere n-attente">
   <div id="bTitre">En attente…</div>
   <div id="bSous">En attente des battements de la ceinture.</div>
@@ -139,6 +146,7 @@
 
 <div class="outils">
   <button id="btnEx" class="gros">▶ Démarrer l'exercice respiratoire</button>
+  <label class="opt" id="optDuree">Durée <select id="selDuree"><option value="5">5 min</option><option value="8" selected>8 min</option><option value="10">10 min</option></select></label>
   <label class="opt"><input type="checkbox" id="chkSon" checked> Son</label>
   <label class="opt"><input type="checkbox" id="chkVoix"> Voix</label>
   <button id="btnRecal">Recalibrer la référence</button>
@@ -306,6 +314,7 @@ function majCoh(d){
 $('btnPlein').onclick=()=>{
   const k=$('cohCard'); k.classList.toggle('plein');
   $('btnPlein').textContent=k.classList.contains('plein')?'Retour':'Vue simple (plein écran)';
+  minPlein();
 };
 
 /* ---------- mise à jour ---------- */
@@ -434,7 +443,45 @@ function basculerExo(on){
   if(exercice){ctx(); demarrerSon();} else arreterSon();
   maj();
 }
-$('btnEx').onclick=()=>basculerExo(!exercice);
+$('btnEx').onclick=()=>{
+  const on=!exercice; basculerExo(on);
+  if(res||!ble.enCours) return;
+  if(on) minLancer('exo',60*(parseFloat($('selDuree').value)||8));
+  else if(minu&&minu.k==='exo'){ if(performance.now()/1000-minu.t0>=30*minEchelle) minLancer('calme',180); else minArret(); }
+};
+
+/* ---------- minuteur de l'exercice libre, puis retour au calme de 3 min ---------- */
+let minu=null;
+const minEchelle=parseFloat(new URLSearchParams(location.search).get('echelle'))||1;
+try{ const d=localStorage.getItem('vfc_duree'); if(['5','8','10'].includes(d)) $('selDuree').value=d; }catch(e){}
+$('selDuree').onchange=()=>{ try{localStorage.setItem('vfc_duree',$('selDuree').value);}catch(e){}
+  if(minu&&minu.k==='exo'){ minu.d=60*parseFloat($('selDuree').value)*minEchelle; minTick(); } };
+function minPlein(){ const k=$('cohCard'), p=k.classList.contains('plein'), v=$('minBarre').style.display==='block';
+  k.classList.toggle('avecMin',p&&v); document.body.classList.toggle('pleinMin',p&&v); }
+function minLancer(k,d){ minu={k,d:d*minEchelle,t0:performance.now()/1000}; $('minBarre').style.display='block'; minTick(); minPlein(); }
+function minArret(){ minu=null; $('minBarre').style.display='none'; minPlein(); }
+function bip(n){
+  try{ if(navigator.vibrate) navigator.vibrate(Array(n).fill([300,200]).flat()); }catch(e){}
+  if(!$('chkSon').checked) return;
+  try{ const c=ctx(); for(let i=0;i<n;i++){ const o=c.createOscillator(), g=c.createGain(), t=c.currentTime+0.5+i*0.6;
+    o.frequency.value=660; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.3,t+0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.45); o.connect(g).connect(c.destination); o.start(t); o.stop(t+0.5); } }catch(e){}
+}
+function minTick(){
+  if(!minu) return; if(!ble.enCours){ minArret(); return; }
+  if(minu.k==='fini') return;
+  const fait=performance.now()/1000-minu.t0, reste=minu.d-fait, exo=minu.k==='exo';
+  if(reste<=0){
+    if(exo){ basculerExo(false); bip(1); if($('chkVoix').checked) parler('Exercice terminé. Respirez naturellement.'); minLancer('calme',180); }
+    else { minu.k='fini'; bip(2); if($('chkVoix').checked) parler('Retour au calme terminé.');
+      $('minTitre').innerHTML='<b>Retour au calme terminé</b> : vous pouvez appuyer sur « Terminer et enregistrer ».'; $('minTps').textContent=''; $('minProg').style.width='100%'; }
+    return;
+  }
+  $('minTitre').innerHTML=exo?'<b>Exercice guidé</b> · temps restant':'<b>Retour au calme</b> · immobile, respirez naturellement';
+  $('minTps').textContent=mmss(reste);
+  $('minProg').style.width=(100*fait/minu.d).toFixed(1)+'%'; $('minProg').style.background=exo?'#5fb89a':'#6f9fe0';
+}
+setInterval(minTick,500);
 
 /* ---------- test de résonance : 5 rythmes de 3 min, enchaînés automatiquement ---------- */
 let res=null;
@@ -443,7 +490,7 @@ function tEtat(){ return etat.horloge()-etat.t0; }
 function resDemarrer(){
   const e=parseFloat(new URLSearchParams(location.search).get('echelle'))||1;   // « echelle » : réservé aux essais
   res={e,i:-1,attente:true,fini:false,etapes:[],plan:[{k:'calme',d:120*e},...RES_CPM.map(c=>({k:'guide',cpm:c,d:180*e})),{k:'calme',d:180*e,fin:true}]};
-  $('resBarre').style.display='block'; $('btnEx').style.display='none'; $('btnRecal').style.display='none';
+  $('resBarre').style.display='block'; $('btnEx').style.display='none'; $('optDuree').style.display='none'; $('btnRecal').style.display='none';
 }
 function resFermerEtape(){            // enregistre l'étape guidée qui se termine
   if(!res||res.i<0) return; const st=res.plan[res.i]; if(!st) return;
@@ -603,7 +650,7 @@ async function terminer(){
   ble.enCours=false; ble.stop=true; ble.timers.forEach(clearInterval); ble.timers=[];
   try{ if(ble.dev&&ble.dev.gatt.connected) ble.dev.gatt.disconnect(); }catch(e){}
   try{ if(ble.verrou) ble.verrou.release(); }catch(e){}
-  arreterSon(); etat.mettre_a_jour();
+  arreterSon(); minArret(); etat.mettre_a_jour();
   if(!etat.rr.length){ $('finTxt').textContent='Aucune donnée reçue, rien d\'enregistré.'; $('finLiens').innerHTML=''; $('fin').style.display='flex'; return; }
   let R=null;
   try{ if(res){ resFermerEtape(); res.plan[res.i]&&(res.plan[res.i].t0=null); R=VFCRapport.resultatResonance(etat,res.etapes.filter(x=>x.t1-x.t0>=120)); } }catch(err){ console.error('résonance',err); }
