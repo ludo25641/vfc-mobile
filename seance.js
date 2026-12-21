@@ -18,7 +18,13 @@
     { cle: 'mobilisation', cat: 'Mobilisation', min: 6 },
     { cle: 'amplitude', cat: 'Amplitude', min: 5 }
   ];
-  const nomsSequence = s => !s || !s.sequence ? [] : BLOCS.map(b => s.sequence[b.cle] && s.sequence[b.cle].nom ? [b.cat, s.sequence[b.cle].nom] : null).filter(Boolean);
+  const MAX_EXOS = 3;
+  // Une partie contient une liste d'exercices ; les anciennes séances n'en ont qu'un (objet simple).
+  const listeExos = v => Array.isArray(v) ? v : v ? [v] : [];
+  const nomsSequence = s => !s || !s.sequence ? [] : BLOCS.map(b => {
+    const noms = listeExos(s.sequence[b.cle]).map(e => e.nom).filter(Boolean);
+    return noms.length ? [b.cat, noms.join(' puis ')] : null;
+  }).filter(Boolean);
   const DOMICILE = { tous: 'tous les jours', certains: 'certains jours', non: 'pas du tout' };
 
   const num = v => typeof v === 'number' && Number.isFinite(v);
@@ -293,6 +299,6 @@
     return doc;
   }
 
-  const API = { MESURES, ETAPES, BLOCS, nomsSequence, DOMICILE, TRAVAIL, lireNombre, resumeRepos, resumeFC, courbeDepuisBins, criterePassage, comparaison, lecture, rapportSeance, rapportEvolution, etapeDe, etiquette, tag, sansGuide, f0, f1, signe, ecart, jj };
+  const API = { MESURES, ETAPES, BLOCS, MAX_EXOS, listeExos, nomsSequence, DOMICILE, TRAVAIL, lireNombre, resumeRepos, resumeFC, courbeDepuisBins, criterePassage, comparaison, lecture, rapportSeance, rapportEvolution, etapeDe, etiquette, tag, sansGuide, f0, f1, signe, ecart, jj };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.VFCSeance = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

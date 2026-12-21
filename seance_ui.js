@@ -78,13 +78,16 @@ function exercicesPour(zone, cat) {
   const propres = l.filter(e => e.zone === zone || (e.aussiPour || []).includes(zone));
   return { propres, autres: l.filter(e => !propres.includes(e)) };
 }
-// Choix par défaut : celui de la dernière séance de ce client sur la même zone, sinon le premier de la zone.
+// Choix par défaut : ceux de la dernière séance de ce client sur la même zone, sinon le premier de la zone.
 function choixDefaut(zone, bloc) {
   const nom = String(etat.champs.nom || '').trim();
-  const prec = lire().filter(s => s.nom === nom && s.zone === zone && s.sequence && s.sequence[bloc.cle]).sort((a, b) => a.date < b.date ? 1 : -1)[0];
-  if (prec) { const c = prec.sequence[bloc.cle]; if (c.id === 'autre' || exParId(c.id)) return { id: c.id, texte: c.id === 'autre' ? c.nom || '' : '' }; }
+  const prec = lire().filter(s => s.nom === nom && s.zone === zone && s.sequence && S_.listeExos(s.sequence[bloc.cle]).length).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+  if (prec) {
+    const l = S_.listeExos(prec.sequence[bloc.cle]).filter(c => c.id === 'autre' || exParId(c.id)).slice(0, S_.MAX_EXOS);
+    if (l.length) return l.map(c => ({ id: c.id, texte: c.id === 'autre' ? c.nom || '' : '' }));
+  }
   const l = exercicesPour(zone, bloc.cat).propres;
-  return { id: l.length ? l[0].id : 'autre', texte: '' };
+  return [{ id: l.length ? l[0].id : 'autre', texte: '' }];
 }
 const ECOUVERT = { 'Ligne arrière': 'flexion avant, doigts-sol', 'Hanches': 'jambe tendue levée, droite et gauche', 'Colonne et cage thoracique': 'rotation du haut du dos, droite et gauche' };
 let zoneTouchee = false;
@@ -109,37 +112,60 @@ function dessinerSequence() {
   if (!BIB || !zone || etat.etape !== 1) { z.hidden = true; return false; }
   z.hidden = false; etat.seq = etat.seq || {};
   S_.BLOCS.forEach(b => {
-    if (!etat.seq[b.cle]) etat.seq[b.cle] = choixDefaut(zone, b);
-    const choix = etat.seq[b.cle], d = document.createElement('div'); d.className = 'bloc';
+    etat.seq[b.cle] = etat.seq[b.cle] ? S_.listeExos(etat.seq[b.cle]) : choixDefaut(zone, b);
+    const liste = etat.seq[b.cle], d = document.createElement('div'); d.className = 'bloc';
     const h = document.createElement('h3'), dur = document.createElement('span');
     h.textContent = b.cat; dur.textContent = 'environ ' + b.min + ' min'; h.appendChild(dur);
-    const sel = document.createElement('select'); sel.id = 'seq_' + b.cle;
-    const { propres, autres } = exercicesPour(zone, b.cat);
-    [[zone, propres], ['Autres zones', autres]].forEach(([lab, l]) => {
-      if (!l.length) return;
-      const g = document.createElement('optgroup'); g.label = lab;
-      l.forEach(e => { const o = document.createElement('option'); o.value = e.id; o.textContent = e.exercice + (lab === 'Autres zones' ? ' (' + e.zone + ')' : ''); g.appendChild(o); });
-      sel.appendChild(g);
-    });
-    const oa = document.createElement('option'); oa.value = 'autre'; oa.textContent = 'Autre exercice (à écrire)'; sel.appendChild(oa);
-    sel.value = choix.id; if (sel.value !== choix.id) { sel.value = 'autre'; choix.id = 'autre'; }
-    const libre = document.createElement('input'); libre.type = 'text'; libre.maxLength = 80; libre.placeholder = 'nom de l\'exercice'; libre.value = choix.texte || ''; libre.style.marginTop = '6px';
-    const det = document.createElement('div');
-    const maj = () => {
-      const e = exParId(sel.value); libre.hidden = sel.value !== 'autre'; det.innerHTML = '';
-      if (!e) return;
-      const n = document.createElement('div'); n.className = 'exNom'; n.textContent = e.exercice;
-      const c = document.createElement('div'); c.className = 'exTxt'; c.textContent = e.consigne;
-      const du = document.createElement('div'); du.className = 'note'; du.textContent = e.duree ? 'Durée : ' + e.duree : '';
-      det.append(n, c, du);
-      if (e.attention) { const a = document.createElement('div'); a.className = 'exAtt'; a.textContent = '⚠ ' + e.attention; det.appendChild(a); }
-    };
-    sel.addEventListener('change', () => { choix.id = sel.value; maj(); sauver(); });
-    libre.addEventListener('input', () => { choix.texte = libre.value; sauver(); });
-    d.append(h, sel, libre, det); z.appendChild(d); maj();
+    d.appendChild(h);
+    liste.forEach((choix, i) => d.appendChild(dessinerExercice(zone, b, liste, choix, i)));
+    if (liste.length < S_.MAX_EXOS) {
+      const plus = document.createElement('button'); plus.type = 'button'; plus.id = 'plus_' + b.cle; plus.className = 'exPlus';
+      plus.textContent = '+ Ajouter un exercice';
+      plus.addEventListener('click', () => {
+        const pris = liste.map(c => c.id), libre = exercicesPour(zone, b.cat).propres.find(e => !pris.includes(e.id));
+        liste.push({ id: libre ? libre.id : 'autre', texte: '' }); dessinerSequence();
+      });
+      d.appendChild(plus);
+    }
+    z.appendChild(d);
   });
   sauver();
   return true;
+}
+/* Un exercice d'une partie : menu, consigne et bouton pour le retirer (s'il y en a plusieurs). */
+function dessinerExercice(zone, b, liste, choix, i) {
+  const bloc = document.createElement('div'); bloc.className = 'exo';
+  const sel = document.createElement('select'); sel.id = 'seq_' + b.cle + (i ? '_' + i : '');
+  const { propres, autres } = exercicesPour(zone, b.cat);
+  [[zone, propres], ['Autres zones', autres]].forEach(([lab, l]) => {
+    if (!l.length) return;
+    const g = document.createElement('optgroup'); g.label = lab;
+    l.forEach(e => { const o = document.createElement('option'); o.value = e.id; o.textContent = e.exercice + (lab === 'Autres zones' ? ' (' + e.zone + ')' : ''); g.appendChild(o); });
+    sel.appendChild(g);
+  });
+  const oa = document.createElement('option'); oa.value = 'autre'; oa.textContent = 'Autre exercice (à écrire)'; sel.appendChild(oa);
+  sel.value = choix.id; if (sel.value !== choix.id) { sel.value = 'autre'; choix.id = 'autre'; }
+  const libre = document.createElement('input'); libre.type = 'text'; libre.maxLength = 80; libre.placeholder = 'nom de l\'exercice'; libre.value = choix.texte || ''; libre.style.marginTop = '6px';
+  const det = document.createElement('div');
+  const maj = () => {
+    const e = exParId(sel.value); libre.hidden = sel.value !== 'autre'; det.innerHTML = '';
+    if (!e) return;
+    const n = document.createElement('div'); n.className = 'exNom'; n.textContent = e.exercice;
+    const c = document.createElement('div'); c.className = 'exTxt'; c.textContent = e.consigne;
+    const du = document.createElement('div'); du.className = 'note'; du.textContent = e.duree ? 'Durée : ' + e.duree : '';
+    det.append(n, c, du);
+    if (e.attention) { const a = document.createElement('div'); a.className = 'exAtt'; a.textContent = '⚠ ' + e.attention; det.appendChild(a); }
+  };
+  sel.addEventListener('change', () => { choix.id = sel.value; maj(); sauver(); });
+  libre.addEventListener('input', () => { choix.texte = libre.value; sauver(); });
+  bloc.append(sel, libre, det);
+  if (liste.length > 1) {
+    const moins = document.createElement('button'); moins.type = 'button'; moins.className = 'exMoins'; moins.textContent = 'Retirer cet exercice';
+    moins.addEventListener('click', () => { liste.splice(i, 1); dessinerSequence(); });
+    bloc.appendChild(moins);
+  }
+  maj();
+  return bloc;
 }
 
 /* rythme proposé : celui du dernier test de résonance de cette personne, sinon 6 */
@@ -468,9 +494,9 @@ $('btnEnregistrer').onclick = () => {
     repos1: etat.ceinture ? S_.resumeRepos(etat.rr.repos1) : null, repos2: etat.ceinture ? S_.resumeRepos(etat.rr.repos2) : null,
     rr: etat.rr, exercice: $('exercice').value.trim(), remarques: $('remarques').value.trim(),
     zone: etat.etape === 1 ? String(c.zone || '') : '',
-    sequence: etat.etape === 1 && etat.seq ? Object.fromEntries(Object.entries(etat.seq).map(([k, v]) => {
-      const e = exParId(v.id); return [k, { id: v.id, nom: v.id === 'autre' ? String(v.texte || '').trim() : e ? e.exercice : '' }];
-    })) : null
+    sequence: etat.etape === 1 && etat.seq ? Object.fromEntries(Object.entries(etat.seq).map(([k, l]) => [k, S_.listeExos(l).map(v => {
+      const e = exParId(v.id); return { id: v.id, nom: v.id === 'autre' ? String(v.texte || '').trim() : e ? e.exercice : '' };
+    })])) : null
   };
   const l = lire().filter(q => q.id !== s.id); l.push(s);
   if (!ecrire(l)) { erreur('err2', 'Enregistrement impossible : mémoire du téléphone pleine ou navigation privée. Ne fermez pas cette page.'); return; }
