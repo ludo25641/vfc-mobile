@@ -50,7 +50,7 @@ function champsMesures(zone, suffixe) {
     '<input id="' + m.cle + suffixe + '" type="text" inputmode="' + (m.min < 0 ? 'text' : 'decimal') + '" autocomplete="off">').join('');
 }
 champsMesures('mAvant', '1'); champsMesures('mApres', '2');
-const CHAMPS = ['nom', 'etape', 'numero', 'repere', 'domicile', 'consigneDom', 'sommeil', 'stress', 'douleur1', 'raideur1', 'fait', 'format', 'rythme', 'affichage', 'douleur2', 'raideur2', 'exercice', 'remarques']
+const CHAMPS = ['nom', 'etape', 'numero', 'zone', 'repere', 'domicile', 'consigneDom', 'sommeil', 'stress', 'douleur1', 'raideur1', 'fait', 'format', 'rythme', 'affichage', 'douleur2', 'raideur2', 'exercice', 'remarques']
   .concat(S_.MESURES.flatMap(m => [m.cle + '1', m.cle + '2']));
 const noterChamps = () => { if (!etat) return; CHAMPS.forEach(id => { etat.champs[id] = $(id).value; }); sauver(); };
 document.addEventListener('input', noterChamps);
@@ -62,6 +62,85 @@ function lireMesures(suffixe) {
   return { out, faux };
 }
 const note = id => $(id).value === '' ? null : Number($(id).value);
+
+/* ---------- bibliothèque d'exercices (étape 1) ---------- */
+let BIB = null;
+fetch('bibliotheque_rehab.json').then(r => r.ok ? r.json() : null).then(j => {
+  if (!j || !Array.isArray(j.exercices)) return;
+  BIB = j; majZone();
+  if (etat && etat.ecran === 'ePhase' && PHASES[etat.phase] && PHASES[etat.phase].id === 'mobilisation') dessinerPhase();
+}).catch(() => { /* sans bibliothèque : consigne générale */ });
+const exParId = id => BIB && BIB.exercices.find(e => e.id === id);
+const testDe = zone => BIB && BIB.exercices.find(e => e.zone === zone && e.categorie === 'Test repère');
+// Exercices d'une catégorie : ceux de la zone (et ceux cochés « sert aussi pour » cette zone), puis ceux des autres zones.
+function exercicesPour(zone, cat) {
+  const l = BIB ? BIB.exercices.filter(e => e.categorie === cat) : [];
+  const propres = l.filter(e => e.zone === zone || (e.aussiPour || []).includes(zone));
+  return { propres, autres: l.filter(e => !propres.includes(e)) };
+}
+// Choix par défaut : celui de la dernière séance de ce client sur la même zone, sinon le premier de la zone.
+function choixDefaut(zone, bloc) {
+  const nom = String(etat.champs.nom || '').trim();
+  const prec = lire().filter(s => s.nom === nom && s.zone === zone && s.sequence && s.sequence[bloc.cle]).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+  if (prec) { const c = prec.sequence[bloc.cle]; if (c.id === 'autre' || exParId(c.id)) return { id: c.id, texte: c.id === 'autre' ? c.nom || '' : '' }; }
+  const l = exercicesPour(zone, bloc.cat).propres;
+  return { id: l.length ? l[0].id : 'autre', texte: '' };
+}
+const ECOUVERT = { 'Ligne arrière': 'flexion avant, doigts-sol', 'Hanches': 'jambe tendue levée, droite et gauche', 'Colonne et cage thoracique': 'rotation du haut du dos, droite et gauche' };
+let zoneTouchee = false;
+function majZone() {
+  const zone = $('zone').value, t = zone && testDe(zone);
+  if (t) {
+    const r = $('repere').value.trim(), tests = BIB.exercices.filter(e => e.categorie === 'Test repère').map(e => e.exercice);
+    if (!r || tests.includes(r)) $('repere').value = t.exercice;
+  }
+  let info = zone ? 'Test repère de cette zone : ' + (t ? t.exercice : '–') + '. ' : 'Les exercices de mobilisation seront proposés selon la zone.';
+  if (zone) info += ECOUVERT[zone] ? 'Il fait partie des mesures avant et après (' + ECOUVERT[zone] + ').' : 'Ce test n\'a pas encore de case de mesure : notez le résultat dans les remarques.';
+  const nom = $('nom').value.trim(), der = lire().filter(s => s.nom === nom && s.zone).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+  if (zone && der && der.zone !== zone) info += ' Zone différente de la dernière séance (' + der.zone + ') : toutes les mesures restent faites, le suivi continue.';
+  $('zoneInfo').textContent = info;
+  noterChamps();
+}
+$('zone').addEventListener('change', () => { zoneTouchee = true; majZone(); });
+/* Pendant la mobilisation : un bloc par catégorie, avec le choix de l'exercice et sa consigne. */
+function dessinerSequence() {
+  const z = $('zSeq'), zone = etat.champs.zone;
+  z.innerHTML = '';
+  if (!BIB || !zone || etat.etape !== 1) { z.hidden = true; return false; }
+  z.hidden = false; etat.seq = etat.seq || {};
+  S_.BLOCS.forEach(b => {
+    if (!etat.seq[b.cle]) etat.seq[b.cle] = choixDefaut(zone, b);
+    const choix = etat.seq[b.cle], d = document.createElement('div'); d.className = 'bloc';
+    const h = document.createElement('h3'), dur = document.createElement('span');
+    h.textContent = b.cat; dur.textContent = 'environ ' + b.min + ' min'; h.appendChild(dur);
+    const sel = document.createElement('select'); sel.id = 'seq_' + b.cle;
+    const { propres, autres } = exercicesPour(zone, b.cat);
+    [[zone, propres], ['Autres zones', autres]].forEach(([lab, l]) => {
+      if (!l.length) return;
+      const g = document.createElement('optgroup'); g.label = lab;
+      l.forEach(e => { const o = document.createElement('option'); o.value = e.id; o.textContent = e.exercice + (lab === 'Autres zones' ? ' (' + e.zone + ')' : ''); g.appendChild(o); });
+      sel.appendChild(g);
+    });
+    const oa = document.createElement('option'); oa.value = 'autre'; oa.textContent = 'Autre exercice (à écrire)'; sel.appendChild(oa);
+    sel.value = choix.id; if (sel.value !== choix.id) { sel.value = 'autre'; choix.id = 'autre'; }
+    const libre = document.createElement('input'); libre.type = 'text'; libre.maxLength = 80; libre.placeholder = 'nom de l\'exercice'; libre.value = choix.texte || ''; libre.style.marginTop = '6px';
+    const det = document.createElement('div');
+    const maj = () => {
+      const e = exParId(sel.value); libre.hidden = sel.value !== 'autre'; det.innerHTML = '';
+      if (!e) return;
+      const n = document.createElement('div'); n.className = 'exNom'; n.textContent = e.exercice;
+      const c = document.createElement('div'); c.className = 'exTxt'; c.textContent = e.consigne;
+      const du = document.createElement('div'); du.className = 'note'; du.textContent = e.duree ? 'Durée : ' + e.duree : '';
+      det.append(n, c, du);
+      if (e.attention) { const a = document.createElement('div'); a.className = 'exAtt'; a.textContent = '⚠ ' + e.attention; det.appendChild(a); }
+    };
+    sel.addEventListener('change', () => { choix.id = sel.value; maj(); sauver(); });
+    libre.addEventListener('input', () => { choix.texte = libre.value; sauver(); });
+    d.append(h, sel, libre, det); z.appendChild(d); maj();
+  });
+  sauver();
+  return true;
+}
 
 /* rythme proposé : celui du dernier test de résonance de cette personne, sinon 6 */
 function proposerRythme() {
@@ -81,6 +160,7 @@ function majFormulaire() {
   $('zFormat').hidden = e !== 1;
   $('zRythme').hidden = e !== 1 || $('format').value === 'repos';
   $('zDomicile').hidden = e === 1;
+  $('zZone').hidden = e !== 1;
 }
 function proposerEtape() {
   const nom = $('nom').value.trim(), h = lire().filter(s => s.nom === nom).sort((a, b) => a.date < b.date ? -1 : 1);
@@ -89,6 +169,7 @@ function proposerEtape() {
   const e = etapeChoisie(), deja = h.filter(s => s.etape && S_.etapeDe(s) === e);
   $('numero').value = deja.length + 1;
   if (derniere && derniere.repere) $('repere').value = derniere.repere;
+  if (!zoneTouchee) $('zone').value = (h.filter(s => s.zone).pop() || {}).zone || '';
   let info = 'Saisissez le prénom pour retrouver l\'étape et le numéro de séance.';
   if (nom) {
     info = deja.length ? deja.length + ' séance' + (deja.length > 1 ? 's' : '') + ' déjà enregistrée' + (deja.length > 1 ? 's' : '') + ' en ' + S_.ETAPES[e].toLowerCase() + ' : séance n° ' + (deja.length + 1) + ' proposée.'
@@ -97,7 +178,7 @@ function proposerEtape() {
     if (c) info += ' Raideur au départ : ' + c.v.map(v => Math.round(v)).join(' > ') + '. ' + (c.baisse ? 'Baisse stable sur les 2 dernières séances : passage à l\'étape suivante envisageable. À toi de décider.' : 'Pas de baisse stable pour l\'instant.');
   }
   $('etapeInfo').textContent = info;
-  majFormulaire(); noterChamps();
+  majFormulaire(); noterChamps(); majZone();
 }
 $('format').addEventListener('change', majFormulaire);
 $('etape').addEventListener('change', () => { etapeTouchee = true; proposerEtape(); });
@@ -199,7 +280,7 @@ function montrer(id) {
 }
 function nouvelleSeance() {
   etat = { id: Date.now(), date: new Date().toISOString(), ecran: 'eAccueil', phase: 0, debut: null, rr: { repos1: [], repos2: [] }, champs: {}, ceinture: false, depart: null,
-    etape: 1, tmp: [], bins: {}, fc: {}, jalons: [] };
+    etape: 1, tmp: [], bins: {}, fc: {}, jalons: [], seq: null };
 }
 function allerAvant(avecCeinture) {
   const nom = $('nom').value.trim();
@@ -224,6 +305,8 @@ function dessinerPhase() {
   const p = PHASES[etat.phase], repos = p.id === 'central' && etat.champs.format === 'repos';
   $('pTitre').textContent = (repos ? 'Repos calme (16 à 21 min)' : p.titre);
   $('pConsigne').textContent = repos ? 'Allongé, respiration naturelle, sans guide. Séance de comparaison.' : p.texte;
+  $('zSeq').hidden = true;
+  if (p.id === 'mobilisation' && dessinerSequence()) $('pConsigne').textContent = 'Zone : ' + etat.champs.zone + '. Automassage, puis mobilisation, puis amplitude : lentement, sur l\'expiration, sans forcer.';
   majVue();
   $('pSuivant').hidden = true; $('pPasser').hidden = false;
   erreur('pErr', '');
@@ -383,7 +466,11 @@ $('btnEnregistrer').onclick = () => {
     avant: Object.assign({ sommeil: note('sommeil'), stress: note('stress'), douleur: note('douleur1'), raideur: note('raideur1') }, a.out),
     apres: Object.assign({ douleur: note('douleur2'), raideur: note('raideur2') }, b.out),
     repos1: etat.ceinture ? S_.resumeRepos(etat.rr.repos1) : null, repos2: etat.ceinture ? S_.resumeRepos(etat.rr.repos2) : null,
-    rr: etat.rr, exercice: $('exercice').value.trim(), remarques: $('remarques').value.trim()
+    rr: etat.rr, exercice: $('exercice').value.trim(), remarques: $('remarques').value.trim(),
+    zone: etat.etape === 1 ? String(c.zone || '') : '',
+    sequence: etat.etape === 1 && etat.seq ? Object.fromEntries(Object.entries(etat.seq).map(([k, v]) => {
+      const e = exParId(v.id); return [k, { id: v.id, nom: v.id === 'autre' ? String(v.texte || '').trim() : e ? e.exercice : '' }];
+    })) : null
   };
   const l = lire().filter(q => q.id !== s.id); l.push(s);
   if (!ecrire(l)) { erreur('err2', 'Enregistrement impossible : mémoire du téléphone pleine ou navigation privée. Ne fermez pas cette page.'); return; }
@@ -462,7 +549,7 @@ function dessinerHisto() {
       const row = document.createElement('div'); row.className = 'rangee';
       const g = document.createElement('span'), d = document.createElement('span'); d.className = 'btns'; d.style.margin = '0';
       const c = S_.comparaison(s);
-      g.textContent = S_.jj(s.date) + ' · ' + (s.etape ? S_.etiquette(s) + ' · ' : '') + (s.format === 'sans' ? 'sans respiration guidée' : s.format === 'repos' ? 'repos calme' : 'respiration') + ' · raideur ' + S_.f0(s.avant.raideur) + ' > ' + S_.f0(s.apres.raideur) +
+      g.textContent = S_.jj(s.date) + ' · ' + (s.etape ? S_.etiquette(s) + ' · ' : '') + (s.zone ? s.zone + ' · ' : '') + (s.format === 'sans' ? 'sans respiration guidée' : s.format === 'repos' ? 'repos calme' : 'respiration') + ' · raideur ' + S_.f0(s.avant.raideur) + ' > ' + S_.f0(s.apres.raideur) +
         (c.rm !== null ? ' · RMSSD ' + S_.signe(c.rm) + ' ms' + (c.fiable ? '' : ' (peu fiable)') : '');
       d.append(bouton('PDF', '', () => pdf(() => S_.rapportSeance(s), 'seance_' + s.nom + '_' + s.date.slice(0, 10) + '.pdf')),
         bouton('Supprimer', '', () => { if (confirm('Supprimer cette séance ?')) { ecrire(lire().filter(q => q.id !== s.id)); dessinerHisto(); } }));
@@ -477,7 +564,7 @@ function dessinerHisto() {
   dessinerHisto();
   let ec = null; try { ec = JSON.parse(localStorage.getItem(CLE_EC) || 'null'); } catch (e) { ec = null; }
   if (ec && ec.depart && Date.now() - ec.depart < 3 * 3600 * 1000 && confirm('Reprendre la séance interrompue de ' + (ec.champs.nom || '?') + ' ?')) {
-    etat = ec; etat.etape = etat.etape || 1; etat.tmp = etat.tmp || []; etat.bins = etat.bins || {}; etat.fc = etat.fc || {}; etat.jalons = etat.jalons || [];
+    etat = ec; etat.etape = etat.etape || 1; etat.tmp = etat.tmp || []; etat.bins = etat.bins || {}; etat.fc = etat.fc || {}; etat.jalons = etat.jalons || []; etat.seq = etat.seq || null;
     PHASES = phasesPour(etat.etape);
     CHAMPS.forEach(id => { if (etat.champs[id] !== undefined) $(id).value = etat.champs[id]; });
     $('accord').checked = true; majFormulaire();

@@ -12,6 +12,13 @@
   ];
   const ETAPES = { 1: 'Mobilisation', 2: 'Activation', 3: 'Intégration' };
   const LETTRES = { 1: 'M', 2: 'A', 3: 'I' };
+  // Blocs de la mobilisation (étape 1), dans l'ordre de la séance, avec leur durée indicative.
+  const BLOCS = [
+    { cle: 'automassage', cat: 'Automassage', min: 6 },
+    { cle: 'mobilisation', cat: 'Mobilisation', min: 6 },
+    { cle: 'amplitude', cat: 'Amplitude', min: 5 }
+  ];
+  const nomsSequence = s => !s || !s.sequence ? [] : BLOCS.map(b => s.sequence[b.cle] && s.sequence[b.cle].nom ? [b.cat, s.sequence[b.cle].nom] : null).filter(Boolean);
   const DOMICILE = { tous: 'tous les jours', certains: 'certains jours', non: 'pas du tout' };
 
   const num = v => typeof v === 'number' && Number.isFinite(v);
@@ -183,6 +190,11 @@
     bandeau('Séance rehab – ' + s.nom);
     texte('Séance du ' + jjAn(s.date) + (s.etape ? ' · Étape ' + etapeDe(s) + ' – ' + etiquette(s).replace(/ (\d+)$/, ', séance $1') : '') + ' · ' + nomFormat(s) + '.', { gris: true });
     const x = [15, 100, 130, 165];
+    if (s.zone || nomsSequence(s).length) {
+      titre('Séquence du jour');
+      if (s.zone) texte('Zone travaillée : ' + s.zone);
+      nomsSequence(s).forEach(([c, n]) => texte(c + ' : ' + n));
+    }
     titre('Mobilité et ressenti');
     ligne(['', 'Avant', 'Après', 'Écart'], x, true);
     const av = s.avant || {}, ap = s.apres || {};
@@ -271,11 +283,16 @@
       titre('Respiration à la maison (déclarée)');
       texte(D.map(s => lib(s) + ' : ' + (DOMICILE[s.domicile] || s.domicile)).join('   ·   '));
     }
+    const Z = S.filter(s => s.zone || nomsSequence(s).length);
+    if (Z.length) {
+      titre('Zones et exercices de mobilisation');
+      Z.forEach(s => texte(lib(s) + ' · ' + (s.zone || 'zone non notée') + (nomsSequence(s).length ? ' : ' + nomsSequence(s).map(p => p[1]).join(', ') : '')));
+    }
     texte('Sur une seule personne et peu de séances, ces comparaisons restent des indications, pas des preuves.', { gris: true });
     pieds();
     return doc;
   }
 
-  const API = { MESURES, ETAPES, DOMICILE, TRAVAIL, lireNombre, resumeRepos, resumeFC, courbeDepuisBins, criterePassage, comparaison, lecture, rapportSeance, rapportEvolution, etapeDe, etiquette, tag, sansGuide, f0, f1, signe, ecart, jj };
+  const API = { MESURES, ETAPES, BLOCS, nomsSequence, DOMICILE, TRAVAIL, lireNombre, resumeRepos, resumeFC, courbeDepuisBins, criterePassage, comparaison, lecture, rapportSeance, rapportEvolution, etapeDe, etiquette, tag, sansGuide, f0, f1, signe, ecart, jj };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.VFCSeance = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -36,6 +36,12 @@
   #piste{width:100%;height:220px;display:block}
   #consigne{font-size:20px;font-weight:600;text-align:center;min-height:28px;margin-top:6px}
   .rangee{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+  .bloc{border-top:1px solid var(--line);padding:10px 0 4px}
+  .bloc h3{margin:0 0 6px;display:flex;justify-content:space-between;gap:8px}
+  .bloc h3 span{font-weight:400;color:var(--mut);font-size:13px}
+  .exNom{font-size:19px;font-weight:700;margin:8px 0 4px}
+  .exTxt{font-size:15px;line-height:1.45;margin:4px 0}
+  .exAtt{font-size:13px;color:#f0c987;margin:4px 0}
   [hidden]{display:none!important}
 </style></head><body>
 <header><h1>🦴 Séance rehab</h1><a class="retour" id="retour" href="mobilite.html">← Mobilité</a></header>
@@ -52,6 +58,9 @@
       <div><label for="numero">Séance n° dans l'étape</label><input id="numero" type="number" inputmode="numeric" min="1" max="9" step="1" value="1"></div>
     </div>
     <div class="note" id="etapeInfo">Saisissez le prénom pour retrouver l'étape et le numéro de séance.</div>
+    <div id="zZone"><label for="zone">Zone travaillée (choisie au bilan d'entrée)</label>
+      <select id="zone"><option value="">à choisir</option><option>Hanches</option><option>Colonne et cage thoracique</option><option>Ligne arrière</option><option>Épaules et omoplates</option></select>
+      <div class="note" id="zoneInfo"></div></div>
     <label for="repere">Test repère de ce client (le même à chaque séance)</label><input id="repere" type="text" maxlength="60" autocomplete="off" placeholder="par exemple : flexion multisegmentaire">
     <div class="alerte">Avis médical d'abord si : réveil raide plus de 30 minutes, douleurs la nuit, aggravation récente ou fourmillements.</div>
     <div class="deux">
@@ -95,6 +104,7 @@
     <h2 id="pTitre"></h2>
     <p class="note" id="pConsigne"></p>
     <div id="chrono">0:00</div>
+    <div id="zSeq" hidden></div>
     <div id="zGuide" hidden>
       <div class="vj" id="vueJauge"><div id="jauge"><div id="jNiv"></div><i style="top:25%"></i><i style="top:50%"></i><i style="top:75%"></i></div>
         <div id="jTxt"><div id="jPhase"></div><div id="jSec"></div></div></div>
