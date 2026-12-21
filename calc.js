@@ -258,25 +258,20 @@
   }
 
   // ------------------------------------------------------------------ repères d'âge, profils
-  const NORMES_RMSSD = [
-    [25, 34, [42.9, 22.8], [39.7, 19.9]],
-    [35, 44, [35.4, 18.5], [32.0, 16.5]],
-    [45, 54, [26.3, 13.6], [23.0, 10.9]],
-    [55, 64, [21.4, 11.9], [19.9, 11.1]],
-    [65, 74, [19.1, 11.8], [19.1, 10.7]],
-  ];
+  // Repères du livre (tableaux 11.1 et 11.2, mesure de 5 min au repos) : bornes basse et haute du RMSSD, par décennie.
+  const NORMES_LIVRE = {
+    homme: [[20, 29, 45, 65], [30, 39, 35, 55], [40, 49, 30, 50], [50, 59, 25, 45], [60, 69, 20, 40], [70, 79, 15, 35]],
+    femme: [[20, 29, 50, 70], [30, 39, 40, 60], [40, 49, 35, 55], [50, 59, 28, 48], [60, 69, 22, 42], [70, 79, 18, 38]],
+  };
   function normeRmssd(age, sexe) {
-    for (const [a, b, f, h] of NORMES_RMSSD) {
-      if (a <= age && age <= b) {
-        let m, sd;
-        if (sexe === 'femme') [m, sd] = f;
-        else if (sexe === 'homme') [m, sd] = h;
-        else { m = (f[0] + h[0]) / 2; sd = Math.max(f[1], h[1]); }
-        return { moy: Math.round(m * 10) / 10, bas: Math.round(Math.max(0, m - sd) * 10) / 10,
-                 haut: Math.round((m + sd) * 10) / 10, tranche: a + '-' + b + ' ans' };
-      }
-    }
-    return null;
+    const ligne = t => t.find(([a, b]) => a <= age && age <= b);
+    const h = ligne(NORMES_LIVRE.homme), f = ligne(NORMES_LIVRE.femme);
+    if (!h || !f) return null;
+    let bas, haut;
+    if (sexe === 'homme') [, , bas, haut] = h;
+    else if (sexe === 'femme') [, , bas, haut] = f;
+    else { bas = (h[2] + f[2]) / 2; haut = (h[3] + f[3]) / 2; }   // non précisé : moyenne des deux repères
+    return { moy: (bas + haut) / 2, bas, haut, tranche: h[0] + '-' + h[1] + ' ans', source: 'livre' };
   }
 
   // ------------------------------------------------------------------ paquet Bluetooth « Heart Rate Measurement »
