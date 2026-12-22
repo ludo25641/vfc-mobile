@@ -53,6 +53,9 @@
   #cohLabel{font-size:24px;font-weight:800;margin:4px 0}
   #cBan{border-radius:12px;padding:12px;margin:12px 0;background:#252c36} #cBan.net{background:#1f3a33} #cBan.probable{background:#22324a}
   #cTitre{font-size:20px;font-weight:700} #cCrit{font-size:13px;line-height:1.6;margin-top:4px}
+  .angleLigne{display:flex;gap:8px} .angleLigne input{flex:1;min-width:0} .angleLigne button{flex:none;white-space:nowrap}
+  #angle{position:fixed;inset:0;z-index:20;background:var(--bg);padding:24px 16px;text-align:center;display:flex;flex-direction:column;justify-content:center}
+  #aVal{font-size:72px;font-weight:800;min-height:90px} #aAide{color:var(--mut);line-height:1.5} #aMsg{font-size:19px;min-height:52px}
   [hidden]{display:none!important}
 </style></head><body>
 <header><h1>🦴 Séance rehab</h1><a class="retour" id="retour" href="mobilite.html">← Mobilité</a></header>
@@ -103,7 +106,7 @@
 <section id="eAvant" hidden>
   <div class="card">
     <h2>Mobilité avant (5 à 10 min)</h2>
-    <p class="note">Mêmes consignes et même ordre à chaque séance.</p>
+    <p class="note">Mêmes consignes et même ordre à chaque séance. Pour les angles : « Mesurer » avec le téléphone, ou saisie à la main.</p>
     <div id="mAvant"></div>
     <button id="btnCardio" class="gros">Allonger le client et lancer le retour au calme</button>
   </div>
@@ -177,4 +180,5 @@
 <script src="seance.js"></script>
 <script src="coherence_vue.js"></script>
 <script src="seance_ui.js"></script>
+<script src="angles.js"></script>
 </body></html>

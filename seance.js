@@ -122,7 +122,7 @@
   }[id] || id);
   const COURT = { calme: 'Calme', repos1: 'Repos 1', central: 'Respir.', repos2: 'Repos 2', mobilisation: 'Mobilisation', activation: 'Activation', integration: 'Intégration', retour: 'Calme' };
   const TRAVAIL = ['mobilisation', 'activation', 'integration'];
-  const PIED = 'Douleur, raideur et amplitudes notées à la main ; mesure cardiaque par ceinture Polar H10. Sans valeur médicale.';
+  const PIED = 'Douleur et raideur notées à la main, amplitudes à la main ou au téléphone ; mesure cardiaque par ceinture Polar H10. Sans valeur médicale.';
 
   function outils(JS) {
     const doc = new JS({ unit: 'mm', format: 'a4' });

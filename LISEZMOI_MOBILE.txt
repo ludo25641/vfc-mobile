@@ -70,7 +70,8 @@ SEANCE REHAB (45 min, un seul client)
    - Étapes 2 et 3 : accueil, mobilité avant, retour au calme 1 min, repos 1 (2 min), travail (25 min), retour au calme (1 min),
      repos de fin (2 min), bilan. Pas de respiration guidée en séance : elle se fait à la maison.
    - Case « Exercice fait » sous chaque exercice. Vue praticien : les graphes de la page Cohérence cardiaque.
-   - Essai des angles au téléphone : page test-angles.html (rien n'est enregistré).
+   - Angles au téléphone (bilans avant et après) : bouton « Mesurer », une mesure par test, « Refaire » si elle est ratée.
+     Jambe tendue : téléphone sur le devant du tibia. Rotation : à la verticale sur le sternum, bras croisés.
    On compare le repos de début et le repos de fin. Pendant le travail, seule la fréquence cardiaque est utilisée
    (moyenne, maximum, courbe) : le RMSSD n'est pas fiable en mouvement.
    Respiration à la maison : consigne par client (proposée à partir de la 4e séance de l'étape 1) et réponse « faite
