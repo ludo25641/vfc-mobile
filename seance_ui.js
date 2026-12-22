@@ -8,26 +8,27 @@ const CLE = 'vfc_seances_rehab', CLE_EC = 'vfc_seance_rehab_en_cours';
    mesure : phase de mesure du cœur (son signal compte). La ceinture reste posée pendant toute la séance. */
 function phasesPour(e) {
   const debut = [
-    { id: 'calme', dur: 180, auto: true, mesure: true, titre: 'Retour au calme (10 à 13 min)', texte: 'Allongé, sans parler, respiration naturelle. Rien n\'est comparé : on efface l\'effet des tests.' },
-    { id: 'repos1', dur: 180, auto: e === 1, mesure: true, titre: 'Repos 1 (13 à 16 min)', texte: 'Même position, respiration naturelle, immobile. C\'est la mesure de départ.', suivant: 'Mesure de départ terminée : passer au travail' }
+    { id: 'calme', dur: 60, auto: true, mesure: true, titre: 'Retour au calme (10 à 11 min)', texte: 'Allongé, sans parler, respiration naturelle. Rien n\'est comparé : on efface l\'effet des tests.' },
+    { id: 'repos1', dur: S_.REPOS, auto: e === 1, mesure: true, titre: 'Repos 1 (11 à 13 min)', texte: 'Même position, respiration naturelle, immobile. C\'est la mesure de départ.', suivant: 'Mesure de départ terminée : passer au travail' }
   ];
   if (e === 1) return debut.concat([
-    { id: 'central', dur: 300, auto: true, mesure: true, titre: 'Respiration guidée (16 à 21 min)', texte: 'Suivre le guide, sans forcer. Si la tête tourne, respirer normalement.' },
-    { id: 'repos2', dur: 180, mesure: true, titre: 'Repos 2 (21 à 24 min)', texte: 'Arrêter de suivre le guide : respiration naturelle, immobile.', suivant: 'Mesure terminée : passer à la mobilisation' },
-    { id: 'mobilisation', dur: 1020, titre: 'Mobilisation (24 à 41 min)', texte: 'Uniquement de la mobilisation : hanches, arrière des cuisses, haut du dos, selon le bilan. Mouvements lents, sur l\'expiration, sans forcer.', suivant: 'Passer au bilan' }
+    { id: 'central', dur: 300, auto: true, mesure: true, titre: 'Respiration guidée (13 à 18 min)', texte: 'Suivre le guide, sans forcer. Si la tête tourne, respirer normalement.' },
+    { id: 'repos2', dur: S_.REPOS, mesure: true, titre: 'Repos 2 (18 à 20 min)', texte: 'Arrêter de suivre le guide : respiration naturelle, immobile.', suivant: 'Mesure terminée : passer à la mobilisation' },
+    { id: 'mobilisation', dur: 1260, titre: 'Mobilisation (20 à 41 min)', texte: 'Uniquement de la mobilisation : hanches, arrière des cuisses, haut du dos, selon le bilan. Mouvements lents, sur l\'expiration, sans forcer.', suivant: 'Passer au bilan' }
   ]);
   const travail = e === 2
-    ? { id: 'activation', dur: 1260, titre: 'Activation (16 à 37 min)', texte: 'Uniquement de l\'activation : contractions douces dans l\'amplitude gagnée, une zone après l\'autre.' }
-    : { id: 'integration', dur: 1260, titre: 'Intégration (16 à 37 min)', texte: 'Uniquement de l\'intégration : gestes du quotidien et mouvements globaux qui gênent le client.' };
+    ? { id: 'activation', dur: 1500, titre: 'Activation (13 à 38 min)', texte: 'Uniquement de l\'activation : contractions douces dans l\'amplitude gagnée, une zone après l\'autre.' }
+    : { id: 'integration', dur: 1500, titre: 'Intégration (13 à 38 min)', texte: 'Uniquement de l\'intégration : gestes du quotidien et mouvements globaux qui gênent le client.' };
   travail.suivant = 'Travail terminé : retour au calme';
   return debut.concat([travail,
-    { id: 'retour', dur: 60, auto: true, mesure: true, titre: 'Retour au calme (37 à 38 min)', texte: 'Allonger le client, respiration naturelle, sans parler.' },
-    { id: 'repos2', dur: 180, mesure: true, titre: 'Repos de fin (38 à 41 min)', texte: 'Même position qu\'au repos 1, respiration naturelle, immobile. C\'est la mesure de fin.', suivant: 'Mesure terminée : passer au bilan' }
+    { id: 'retour', dur: 60, auto: true, mesure: true, titre: 'Retour au calme (38 à 39 min)', texte: 'Allonger le client, respiration naturelle, sans parler.' },
+    { id: 'repos2', dur: S_.REPOS, mesure: true, titre: 'Repos de fin (39 à 41 min)', texte: 'Même position qu\'au repos 1, respiration naturelle, immobile. C\'est la mesure de fin.', suivant: 'Mesure terminée : passer au bilan' }
   ]);
 }
 let PHASES = phasesPour(1);
 const etapeChoisie = () => ({ 1: 1, 2: 2, 3: 3 }[Number($('etape').value)] || 1);
 
+let vfc = null;            // moteur de la page Cohérence cardiaque, pour la vue praticien
 let praticien = false;     // vue avec la courbe du cœur, pour Ludo
 let battements = [];       // derniers intervalles RR (ms), pour la courbe en direct
 let etat = null;           // séance en cours (sauvegardée à chaque étape)
@@ -156,9 +157,15 @@ function dessinerExercice(zone, b, liste, choix, i) {
     det.append(n, c, du);
     if (e.attention) { const a = document.createElement('div'); a.className = 'exAtt'; a.textContent = '⚠ ' + e.attention; det.appendChild(a); }
   };
-  sel.addEventListener('change', () => { choix.id = sel.value; maj(); sauver(); });
+  const coche = document.createElement('label'); coche.className = 'coche fait';
+  const cc = document.createElement('input'); cc.type = 'checkbox'; cc.id = 'fait_' + sel.id; cc.checked = !!choix.fait;
+  const ct = document.createElement('span'); ct.textContent = 'Exercice fait';
+  coche.append(cc, ct);
+  const marquer = () => bloc.classList.toggle('ok', cc.checked);
+  cc.addEventListener('change', () => { choix.fait = cc.checked; marquer(); sauver(); });
+  sel.addEventListener('change', () => { choix.id = sel.value; choix.fait = false; cc.checked = false; marquer(); maj(); sauver(); });
   libre.addEventListener('input', () => { choix.texte = libre.value; sauver(); });
-  bloc.append(sel, libre, det);
+  bloc.append(sel, libre, det, coche); marquer();
   if (liste.length > 1) {
     const moins = document.createElement('button'); moins.type = 'button'; moins.className = 'exMoins'; moins.textContent = 'Retirer cet exercice';
     moins.addEventListener('click', () => { liste.splice(i, 1); dessinerSequence(); });
@@ -242,6 +249,7 @@ function paquet(ev) {
       const b = etat.bins[k] || (etat.bins[k] = [0, 0]); b[0] += v; b[1]++;
     });
   }
+  if (vfc) vfc.ajouter(fc, rr);
   if (!rr.length) ble.message = 'La ceinture n\'envoie pas les intervalles : vérifiez qu\'elle est bien humidifiée.';
   if (!$('eAccueil').hidden && ble.n >= 5) $('btnSuite').hidden = false;
   majCeinture();
@@ -279,7 +287,7 @@ async function connecter(errId) {
 function liberer() {
   ble.voulu = false; ble.connecte = false;
   try { if (ble.dev && ble.dev.gatt.connected) ble.dev.gatt.disconnect(); } catch (e) { /* déjà coupée */ }
-  ble.dev = null; battements = []; majCeinture();
+  ble.dev = null; battements = []; vfc = null; majCeinture();
 }
 
 /* ---------- son, écran ---------- */
@@ -325,11 +333,11 @@ function lancerPhase(i) {
   etat.phase = i; etat.ecran = 'ePhase'; etat.debut = Date.now(); etat.finie = false; etat.tmp = [];
   if (p.id === 'repos1' || p.id === 'repos2') etat.rr[p.id] = [];
   etat.jalons = etat.jalons.filter(j => j[0] !== p.id && j[0] !== 'bilan'); etat.jalons.push([p.id, Math.round((Date.now() - etat.depart) / 1000)]);
-  sauver(); dessinerPhase(); montrer('ePhase'); tic();
+  suivreVfc(p.id); sauver(); dessinerPhase(); montrer('ePhase'); tic();
 }
 function dessinerPhase() {
   const p = PHASES[etat.phase], repos = p.id === 'central' && etat.champs.format === 'repos';
-  $('pTitre').textContent = (repos ? 'Repos calme (16 à 21 min)' : p.titre);
+  $('pTitre').textContent = (repos ? 'Repos calme (13 à 18 min)' : p.titre);
   $('pConsigne').textContent = repos ? 'Allongé, respiration naturelle, sans guide. Séance de comparaison.' : p.texte;
   $('zSeq').hidden = true;
   if (p.id === 'mobilisation' && dessinerSequence()) $('pConsigne').textContent = 'Zone : ' + etat.champs.zone + '. Automassage, puis mobilisation, puis amplitude : lentement, sur l\'expiration, sans forcer.';
@@ -341,6 +349,10 @@ function finPhase() {
   const i = etat.phase;
   if (etat.debut && Date.now() - etat.debut < 700) return;   // double appui
   sonGuide(false);
+  if (etat.ceinture && PHASES[i].id === 'repos2') {
+    const recu = Math.round(etat.rr.repos2.reduce((t, v) => t + v, 0) / 1000);
+    if (recu < S_.REPOS - 20 && confirm('Signal trop court pour ' + PHASES[i].titre.replace(/ \(.*/, '').toLowerCase() + ' : ' + recu + ' s sur ' + S_.REPOS + '.\n\nOK : recommencer cette mesure.\nAnnuler : continuer quand même.')) { lancerPhase(i); return; }
+  }
   if (etat.ceinture && etat.tmp.length) etat.fc[PHASES[i].id] = S_.resumeFC(etat.tmp);
   if (i + 1 < PHASES.length) lancerPhase(i + 1);
   else {
@@ -397,6 +409,7 @@ function majVue() {
   $('btnVue').textContent = praticien ? '← Vue client' : '👁 Vue praticien (cœur en direct)';
   const piste = praticien || (actif && etat.champs.affichage === 'piste');
   $('zGuide').hidden = !(actif || praticien);
+  $('zCoh').hidden = !praticien; if (praticien) majCoherence();
   $('vueJauge').style.display = actif && !piste ? 'flex' : 'none';
   $('piste').style.display = piste ? 'block' : 'none';
 }
@@ -453,6 +466,22 @@ function guide() {
   if (osc) { try { osc.frequency.setTargetAtTime(220 + 110 * s, AC.currentTime, 0.05); gain.gain.setTargetAtTime(0.015 + 0.085 * s, AC.currentTime, 0.08); } catch (e) { /* rien */ } }
 }
 $('btnVue').onclick = () => { praticien = !praticien; majVue(); };
+/* Même moteur que la page Cohérence cardiaque. La référence est prise au repos 1. */
+function suivreVfc(id) {
+  if (!etat.ceinture) return;
+  if (!vfc) { vfc = new VFC.Etat(90, 60); vfc.demarrer(null); vfc.passer_installation(); }
+  else if (id === 'repos1') { vfc.recalibrer(); vfc.passer_installation(); }
+}
+function majCoherence() {
+  if (!praticien || !etat || etat.ecran !== 'ePhase') return;
+  if (!vfc) { suivreVfc(PHASES[etat.phase].id); if (!vfc) return; }
+  VueCoherence.afficher(vfc.instantane(), guideActif());
+}
+setInterval(() => {
+  if (!vfc || !etat || etat.ecran !== 'ePhase') return;
+  vfc.definir_mode(guideActif(), Number(String(etat.champs.rythme).replace(',', '.')) || 6);
+  vfc.mettre_a_jour(); majCoherence();
+}, 2000);
 
 /* ---------- boutons ---------- */
 $('btnCeinture').onclick = async () => {
@@ -485,7 +514,7 @@ $('btnEnregistrer').onclick = () => {
   const c = etat.champs;
   const s = {
     id: etat.id, date: etat.date, nom: String(c.nom || '').trim(), etape: etat.etape, numero: Number(c.numero) || null, repere: String(c.repere || '').trim(),
-    format: etat.etape > 1 ? 'sans' : c.format === 'repos' ? 'repos' : 'respiration',
+    dureeRepos: S_.REPOS, format: etat.etape > 1 ? 'sans' : c.format === 'repos' ? 'repos' : 'respiration',
     domicile: etat.etape > 1 ? (c.domicile || '') : '', consigneDom: $('consigneDom').value.trim(),
     fcPhases: etat.ceinture ? etat.fc : {}, courbe: etat.ceinture ? S_.courbeDepuisBins(etat.bins) : [], jalons: etat.ceinture ? etat.jalons : [],
     rythme: parseFloat(String(c.rythme).replace(',', '.')) || 6, fait: c.fait || '',
@@ -495,7 +524,7 @@ $('btnEnregistrer').onclick = () => {
     rr: etat.rr, exercice: $('exercice').value.trim(), remarques: $('remarques').value.trim(),
     zone: etat.etape === 1 ? String(c.zone || '') : '',
     sequence: etat.etape === 1 && etat.seq ? Object.fromEntries(Object.entries(etat.seq).map(([k, l]) => [k, S_.listeExos(l).map(v => {
-      const e = exParId(v.id); return { id: v.id, nom: v.id === 'autre' ? String(v.texte || '').trim() : e ? e.exercice : '' };
+      const e = exParId(v.id); return { id: v.id, nom: v.id === 'autre' ? String(v.texte || '').trim() : e ? e.exercice : '', fait: !!v.fait };
     })])) : null
   };
   const l = lire().filter(q => q.id !== s.id); l.push(s);

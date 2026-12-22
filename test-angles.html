@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test des angles</title>
+<style>
+body{margin:0 auto;max-width:640px;padding:16px;background:#12161c;color:#e8ebf0;font-family:system-ui,Roboto,sans-serif}
+.card{background:#1b212a;border:1px solid #2a323d;border-radius:14px;padding:14px;margin:12px 0}
+h1{font-size:20px} h2{font-size:17px;margin:0 0 6px} p{font-size:14px;color:#98a2b0;line-height:1.45}
+button{font:inherit;font-size:16px;font-weight:700;width:100%;padding:13px;margin-top:8px;border-radius:9px;border:0;background:#5fb89a;color:#0e1a16}
+button.sec{background:#252c36;color:#e8ebf0;font-weight:400}
+#direct{font-size:64px;font-weight:800;text-align:center} #msg{text-align:center;font-size:18px;min-height:48px}
+.res{font-size:16px;margin-top:8px}
+</style></head><body>
+<h1>📐 Test des angles avec le téléphone</h1>
+<p>Page d'essai, rien n'est enregistré. Mesurez 3 fois la même position et comparez avec votre méthode habituelle. Après « Mesurer », restez immobile 3 s (le zéro), puis faites le mouvement et tenez 2 s jusqu'au double bip.</p>
+<div class="card"><div id="direct">–</div><div id="msg">Choisissez un test.</div><button class="sec" id="stop" hidden>Annuler</button></div>
+<div id="tests"></div>
+<script>
+'use strict';
+const TESTS = [
+  { id: 'jambeD', nom: 'Jambe tendue levée, droite', type: 'inclinaison', aide: 'Téléphone sur le devant du tibia, dans la longueur. Zéro jambe au sol.' },
+  { id: 'jambeG', nom: 'Jambe tendue levée, gauche', type: 'inclinaison', aide: 'Même position sur l\'autre jambe.' },
+  { id: 'rotD', nom: 'Rotation du haut du dos, droite', type: 'rotation', aide: 'Assis, téléphone à plat entre les deux mains, bras tendus. Zéro face à l\'avant. Bassin fixe.' },
+  { id: 'rotG', nom: 'Rotation du haut du dos, gauche', type: 'rotation', aide: 'Même position, rotation à gauche.' }
+];
+const $ = id => document.getElementById(id), rad = Math.PI / 180;
+// Orientation du téléphone (angles W3C Z-X'-Y'') -> quaternion [w,x,y,z] dans le repère de la pièce.
+function quat(a, b, g) {
+  const x = b * rad / 2, y = g * rad / 2, z = a * rad / 2, cX = Math.cos(x), cY = Math.cos(y), cZ = Math.cos(z), sX = Math.sin(x), sY = Math.sin(y), sZ = Math.sin(z);
+  return [cX * cY * cZ - sX * sY * sZ, sX * cY * cZ - cX * sY * sZ, cX * sY * cZ + sX * cY * sZ, cX * cY * sZ + sX * sY * cZ];
+}
+// Direction de la verticale vue par le téléphone.
+const vertical = ([w, x, y, z]) => [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)];
+function inclinaison(q0, q1) { const a = vertical(q0), b = vertical(q1); return Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) / rad; }
+// Rotation autour de la verticale entre deux orientations (q1 * conjugué de q0, part autour de z).
+function rotation(q0, q1) {
+  const [a, b, c, d] = q1, [e, f, g, h] = [q0[0], -q0[1], -q0[2], -q0[3]];
+  const w = a * e - b * f - c * g - d * h, z = a * h + b * g - c * f + d * e;
+  let r = 2 * Math.atan2(z, w) / rad; if (r > 180) r -= 360; if (r < -180) r += 360; return Math.abs(r);
+}
+let q = null, essai = null, AC = null, verrou = null;
+const valeurs = {};
+addEventListener('deviceorientation', e => { if (e.beta !== null) q = quat(e.alpha || 0, e.beta, e.gamma); });
+function bip(n) { try { for (let i = 0; i < n; i++) { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + i * 0.2; o.frequency.value = 880; g.gain.value = 0.2; o.connect(g).connect(AC.destination); o.start(t); o.stop(t + 0.12); } } catch (e) { /* sans son */ } }
+function fin(msg) { essai = null; $('stop').hidden = true; $('msg').textContent = msg; }
+async function mesurer(t) {
+  try { AC = AC || new AudioContext(); AC.resume(); } catch (e) { AC = null; }
+  try { verrou = await navigator.wakeLock.request('screen'); } catch (e) { /* refusé */ }
+  essai = { t, debut: Date.now(), q0: null, histo: [] }; $('stop').hidden = false; scrollTo(0, 0);
+}
+setInterval(() => {
+  if (!essai) return;
+  if (!q) { if (Date.now() - essai.debut > 2000) fin('Aucun capteur détecté. Ouvrez la page sur le téléphone, dans Chrome.'); return; }
+  const ecoule = (Date.now() - essai.debut) / 1000;
+  if (!essai.q0) {
+    $('msg').textContent = essai.t.nom + ' : position de départ, immobile… ' + Math.max(0, Math.ceil(3 - ecoule)); $('direct').textContent = '0°';
+    if (ecoule >= 3) { essai.q0 = q.slice(); bip(1); }
+    return;
+  }
+  const v = (essai.t.type === 'rotation' ? rotation : inclinaison)(essai.q0, q), now = Date.now();
+  essai.histo.push([now, v]); essai.histo = essai.histo.filter(p => now - p[0] <= 2000);
+  $('direct').textContent = Math.round(v) + '°'; $('msg').textContent = 'Faites le mouvement, puis tenez 2 s.';
+  const vs = essai.histo.map(p => p[1]);
+  if (v > 10 && now - essai.histo[0][0] >= 1800 && Math.max(...vs) - Math.min(...vs) <= 3) {
+    const m = Math.round(vs.reduce((a, b) => a + b, 0) / vs.length), id = essai.t.id;
+    (valeurs[id] = (valeurs[id] || []).concat(m)).splice(0, Math.max(0, valeurs[id].length - 3));
+    bip(2); afficher(id); $('direct').textContent = m + '°'; fin(essai.t.nom + ' : ' + m + '° noté.');
+  }
+}, 100);
+function afficher(id) {
+  const v = valeurs[id] || [];
+  $('r_' + id).textContent = v.length ? 'Essais : ' + v.map(x => x + '°').join(' · ') + (v.length > 1 ? '  (écart ' + (Math.max(...v) - Math.min(...v)) + '°)' : '') : '';
+}
+TESTS.forEach(t => {
+  const d = document.createElement('div'); d.className = 'card';
+  d.innerHTML = '<h2></h2><p></p><button></button><div class="res" id="r_' + t.id + '"></div>';
+  d.querySelector('h2').textContent = t.nom; d.querySelector('p').textContent = t.aide;
+  const b = d.querySelector('button'); b.textContent = 'Mesurer'; b.onclick = () => mesurer(t);
+  $('tests').appendChild(d);
+});
+$('stop').onclick = () => fin('Annulé.');
+</script></body></html>

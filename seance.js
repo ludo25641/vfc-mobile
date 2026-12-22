@@ -14,15 +14,16 @@
   const LETTRES = { 1: 'M', 2: 'A', 3: 'I' };
   // Blocs de la mobilisation (étape 1), dans l'ordre de la séance, avec leur durée indicative.
   const BLOCS = [
-    { cle: 'automassage', cat: 'Automassage', min: 6 },
-    { cle: 'mobilisation', cat: 'Mobilisation', min: 6 },
-    { cle: 'amplitude', cat: 'Amplitude', min: 5 }
+    { cle: 'automassage', cat: 'Automassage', min: 7 },
+    { cle: 'mobilisation', cat: 'Mobilisation', min: 8 },
+    { cle: 'amplitude', cat: 'Amplitude', min: 6 }
   ];
   const MAX_EXOS = 3;
+  const REPOS = 120;   // durée des repos mesurés (s) ; 180 dans les séances d'avant le 22/12/2026
   // Une partie contient une liste d'exercices ; les anciennes séances n'en ont qu'un (objet simple).
   const listeExos = v => Array.isArray(v) ? v : v ? [v] : [];
   const nomsSequence = s => !s || !s.sequence ? [] : BLOCS.map(b => {
-    const noms = listeExos(s.sequence[b.cle]).map(e => e.nom).filter(Boolean);
+    const noms = listeExos(s.sequence[b.cle]).filter(e => e.nom).map(e => e.nom + (e.fait === true ? ' (fait)' : e.fait === false ? ' (pas coché)' : ''));
     return noms.length ? [b.cat, noms.join(' puis ')] : null;
   }).filter(Boolean);
   const DOMICILE = { tous: 'tous les jours', certains: 'certains jours', non: 'pas du tout' };
@@ -48,14 +49,14 @@
     return v >= min && v <= max ? v : NaN;
   }
 
-  // Une phase de repos de 3 min : RMSSD et FC, avec un jugement de qualité.
+  // Une phase de repos : RMSSD et FC, avec un jugement de qualité.
   function resumeRepos(rr) {
     const brut = (rr || []).filter(v => v >= 300 && v <= 2000);
     const ind = brut.length >= 20 ? VFC.indicateursSegment(brut) : null;
     if (!ind) return { ok: false, raison: 'pas assez de battements reçus', n: brut.length, duree: brut.reduce((s, v) => s + v, 0) / 1000 };
     const duree = brut.reduce((s, v) => s + v, 0) / 1000;
     const raisons = [];
-    if (duree < 150) raisons.push('seulement ' + Math.round(duree) + ' s de signal sur 180');
+    if (duree < REPOS - 20) raisons.push('seulement ' + Math.round(duree) + ' s de signal sur ' + REPOS);
     if (ind.pct_corriges > 5) raisons.push(Math.round(ind.pct_corriges) + ' % de battements corrigés');
     return { ok: raisons.length === 0, raison: raisons.join(' ; '), n: brut.length, duree, rm: ind.rmssd, fc: ind.fc, corriges: ind.pct_corriges };
   }
@@ -209,7 +210,8 @@
     MESURES.forEach(m => ligne([m.nom + ' (' + m.unite + ')', f1(av[m.cle]), f1(ap[m.cle]), signe(ecart(av[m.cle], ap[m.cle]))], x));
     texte('Pour les doigts-sol, un écart négatif est un progrès. Pour les angles, c\'est un écart positif.', { gris: true, taille: 8.5 });
     if (s.repere) texte('Test repère de ce client : ' + s.repere, { gris: true, taille: 8.5 });
-    titre(sg ? 'Cœur au repos (3 min au début et à la fin de la séance)' : 'Cœur au repos (3 min avant et après la partie centrale)');
+    const min = (s.dureeRepos || 180) / 60;
+    titre(sg ? 'Cœur au repos (' + min + ' min au début et à la fin de la séance)' : 'Cœur au repos (' + min + ' min avant et après la partie centrale)');
     const c = comparaison(s), r1 = s.repos1 || {}, r2 = s.repos2 || {};
     ligne(['', sg ? 'Début' : 'Repos 1', sg ? 'Fin' : 'Repos 2', 'Écart'], x, true);
     ligne(['RMSSD (ms)', f1(r1.rm), f1(r2.rm), signe(c.rm)], x);
@@ -299,6 +301,6 @@
     return doc;
   }
 
-  const API = { MESURES, ETAPES, BLOCS, MAX_EXOS, listeExos, nomsSequence, DOMICILE, TRAVAIL, lireNombre, resumeRepos, resumeFC, courbeDepuisBins, criterePassage, comparaison, lecture, rapportSeance, rapportEvolution, etapeDe, etiquette, tag, sansGuide, f0, f1, signe, ecart, jj };
+  const API = { MESURES, ETAPES, BLOCS, REPOS, MAX_EXOS, listeExos, nomsSequence, DOMICILE, TRAVAIL, lireNombre, resumeRepos, resumeFC, courbeDepuisBins, criterePassage, comparaison, lecture, rapportSeance, rapportEvolution, etapeDe, etiquette, tag, sansGuide, f0, f1, signe, ecart, jj };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.VFCSeance = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
