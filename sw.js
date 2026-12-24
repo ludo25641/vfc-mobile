@@ -1,5 +1,5 @@
 /* Mise en cache pour que la page fonctionne sans réseau après le premier chargement. */
-const VERSION = 'vfc-direct-v25';
+const VERSION = 'vfc-direct-v27';
 const FICHIERS = ['./', './index.html', './calc.js', './rapport.js', './mobilite.html', './mobilite.js', './seance.html', './seance.js', './seance_ui.js', './coherence_vue.js', './angles.js', './test-angles.html', './bibliotheque_rehab.json', './jspdf.min.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FICHIERS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

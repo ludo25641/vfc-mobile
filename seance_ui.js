@@ -121,6 +121,8 @@ function choixDefaut(zone, bloc) {
     const l = S_.listeExos(prec.sequence[bloc.cle]).filter(c => c.id === 'autre' || exParId(c.id)).slice(0, S_.MAX_EXOS);
     if (l.length) return l.map(c => ({ id: c.id, texte: c.id === 'autre' ? c.nom || '' : '' }));
   }
+  const office = ((S_.DEFAUTS[zone] || {})[bloc.cle] || []).filter(exParId).slice(0, S_.MAX_EXOS);
+  if (office.length) return office.map(id => ({ id, texte: '' }));
   const l = exercicesPour(zone, bloc.cat).propres;
   return [{ id: l.length ? l[0].id : 'autre', texte: '' }];
 }
@@ -155,7 +157,7 @@ function dessinerSequence() {
       bt.addEventListener('click', () => {
         const fait = Object.values(etat.seq).some(l => S_.listeExos(l).some(c => c.fait));
         if (fait && !confirm('Des exercices sont déjà cochés « fait » dans ces parties. Les remplacer ?')) return;
-        S_.BLOCS.forEach(b => { const ids = (p.exos[b.cle] || []).filter(exParId); if (ids.length) etat.seq[b.cle] = ids.map(id => ({ id, texte: '' })); });
+        S_.BLOCS.forEach(b => { const ids = (p.exos[b.cle] || []).filter(exParId), deja = S_.listeExos(etat.seq[b.cle]).map(c => c.id); if (ids.length && !ids.every(id => deja.includes(id))) etat.seq[b.cle] = ids.map(id => ({ id, texte: '' })); });
         dessinerSequence();
       });
       zp.appendChild(bt);
@@ -397,7 +399,7 @@ function dessinerPhase() {
   $('pTitre').textContent = (repos ? 'Repos calme (13 à 18 min)' : p.titre);
   $('pConsigne').textContent = repos ? 'Allongé, respiration naturelle, sans guide. Séance de comparaison.' : p.texte;
   $('zSeq').hidden = true; $('mMilieu').hidden = p.id !== 'milieu'; $('chrono').hidden = !!p.libre;
-  if (p.id === 'mobilisation' && dessinerSequence()) $('pConsigne').textContent = 'Zone : ' + etat.champs.zone + '. Sensoriel si besoin, automassage, puis mobilisation, puis amplitude : lentement, sur l\'expiration, sans forcer.';
+  if (p.id === 'mobilisation' && dessinerSequence()) $('pConsigne').textContent = 'Zone : ' + etat.champs.zone + '. Sensoriel si besoin, automassage, mobilisation, amplitude : lentement, sur l\'expiration, sans forcer. Puis fixer : tenir la position sans aide, juste avant le test de fin.';
   majVue();
   $('pSuivant').hidden = !p.libre; $('pPasser').hidden = !!p.libre; $('pPasser').textContent = 'Passer à la suite';
   if (p.libre) $('pSuivant').textContent = p.suivant;

@@ -85,6 +85,11 @@ SEANCE REHAB (45 min, un seul client)
    - Repos 1 avec un signal de ceinture trop court : l'appli s'arrête et propose de recommencer ou de continuer sans la mesure.
    - Mobilisation : partie « Sensoriel » facultative avant l'automassage (0 à 3 exercices : ceux de la zone, puis ceux de toutes les zones).
      Elle est comprise dans les 21 min. Le choix est repris à la séance suivante du même client.
+   - Repères de durée : automassage 7 min, mobilisation 8, amplitude 4, fixer 2 (« min » de BLOCS dans seance.js).
+   - Partie « Fixer » (2 min, juste avant le test de fin) : tenir la nouvelle amplitude sans aide, un exercice par zone.
+     Les séances d'avant le 24/12/2026 n'ont pas cette partie : éviter de les comparer directement aux nouvelles.
+   - Ligne arrière, client sans séance précédente sur cette zone : balle sous le pied, mollets et arrière des cuisses
+     sont proposés d'office (DEFAUTS dans seance.js). Sinon, l'appli reprend le choix de la dernière séance.
    - Case « Exercice fait » sous chaque exercice. Vue praticien : les graphes de la page Cohérence cardiaque.
    - Angles au téléphone (bilans avant et après) : bouton « Mesurer », une mesure par test, « Refaire » si elle est ratée.
      Jambe tendue : téléphone sur le devant du tibia. Rotation : à la verticale sur le sternum, bras croisés.

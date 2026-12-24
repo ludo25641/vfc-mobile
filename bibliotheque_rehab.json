@@ -14,7 +14,8 @@
     "Sensoriel",
     "Automassage",
     "Mobilisation",
-    "Amplitude"
+    "Amplitude",
+    "Fixer"
   ],
   "exercices": [
     {
@@ -273,6 +274,19 @@
       "aussiPour": []
     },
     {
+      "id": "han-fixer-fente-fessier-serre",
+      "zone": "Hanches",
+      "categorie": "Fixer",
+      "exercice": "Fente genou au sol, fessier serré",
+      "consigne": "En fente genou au sol, bassin basculé vers l'arrière. Avancer jusqu'à la limite confortable, serrer le fessier de la jambe arrière et tenir.",
+      "duree": "3 × 10 s par côté",
+      "attention": "Effort moyen (5 sur 10), sans bloquer le souffle ni cambrer. Coussin sous le genou",
+      "statut": "À valider",
+      "source": "Proposition Claude (24/12)",
+      "preuve": "À rechercher",
+      "aussiPour": []
+    },
+    {
       "id": "col-rotation-du-buste-assis",
       "zone": "Colonne et cage thoracique",
       "categorie": "Test repère",
@@ -348,7 +362,9 @@
       "statut": "À valider",
       "source": "Programme v1",
       "preuve": "À rechercher",
-      "aussiPour": []
+      "aussiPour": [
+        "Ligne arrière"
+      ]
     },
     {
       "id": "col-rotations-a-quatre-pattes",
@@ -386,6 +402,19 @@
       "attention": "Les deux fesses restent au sol",
       "statut": "À valider",
       "source": "Programme v1",
+      "preuve": "À rechercher",
+      "aussiPour": []
+    },
+    {
+      "id": "col-fixer-rotation-quatre-pattes",
+      "zone": "Colonne et cage thoracique",
+      "categorie": "Fixer",
+      "exercice": "Rotation à quatre pattes, coude tenu",
+      "consigne": "À quatre pattes, une main derrière la tête. Ouvrir le coude vers le plafond jusqu'à la limite confortable, tenir, puis revenir.",
+      "duree": "3 × 10 s par côté",
+      "attention": "Effort moyen (5 sur 10), sans bloquer le souffle. Bassin immobile. Sans douleur au dos ni au poignet",
+      "statut": "À valider",
+      "source": "Proposition Claude (24/12)",
       "preuve": "À rechercher",
       "aussiPour": []
     },
@@ -429,6 +458,19 @@
       "aussiPour": []
     },
     {
+      "id": "lig-rouleau-derriere-les-cuisses",
+      "zone": "Ligne arrière",
+      "categorie": "Automassage",
+      "exercice": "Rouleau derrière les cuisses",
+      "consigne": "Assis, rouleau sous une cuisse, mains au sol derrière soi. Rouler lentement du dessus du genou jusqu'au pli de la fesse.",
+      "duree": "1 min par côté",
+      "attention": "Pression supportable, pas derrière le genou",
+      "statut": "À valider",
+      "source": "Proposition Claude (24/12)",
+      "preuve": "À rechercher",
+      "aussiPour": []
+    },
+    {
       "id": "lig-deroule-du-dos-debout",
       "zone": "Ligne arrière",
       "categorie": "Mobilisation",
@@ -447,7 +489,7 @@
       "categorie": "Mobilisation",
       "exercice": "Charnière de hanche avec bâton",
       "consigne": "Debout, pieds largeur de bassin, genoux légèrement fléchis, bâton le long du dos (tête, haut du dos, sacrum). Reculer les fesses, le buste s'incline, puis remonter en poussant dans les pieds.",
-      "duree": "8 à 10 lentes, puis 2 ou 3 tenues de 10 s en bas",
+      "duree": "8 à 10 lentes",
       "attention": "Garder les trois contacts du bâton ; s'arrêter dès qu'un contact se perd. Client très raide : fesses vers un mur à 20 cm. Arrêter si douleur au dos",
       "statut": "À valider",
       "source": "Proposition Claude (24/12)",
@@ -479,6 +521,19 @@
       "attention": "Sous le seuil d'inconfort",
       "statut": "À valider",
       "source": "Programme v1",
+      "preuve": "À rechercher",
+      "aussiPour": []
+    },
+    {
+      "id": "lig-fixer-bas-de-la-charniere",
+      "zone": "Ligne arrière",
+      "categorie": "Fixer",
+      "exercice": "Bas de la charnière, tenu",
+      "consigne": "Même position que la charnière de hanche, bâton le long du dos. Descendre jusqu'à la limite confortable, tenir en respirant, puis remonter.",
+      "duree": "3 × 10 s",
+      "attention": "Effort moyen (5 sur 10), sans bloquer le souffle. S'asseoir un instant avant de se lever si le client était allongé. Arrêter si douleur au dos",
+      "statut": "À valider",
+      "source": "Proposition Claude (24/12)",
       "preuve": "À rechercher",
       "aussiPour": []
     },
@@ -570,6 +625,19 @@
       "attention": "Sans pincement à l'avant",
       "statut": "À valider",
       "source": "Programme v1",
+      "preuve": "À rechercher",
+      "aussiPour": []
+    },
+    {
+      "id": "epa-fixer-mains-decollees",
+      "zone": "Épaules et omoplates",
+      "categorie": "Fixer",
+      "exercice": "Bras en haut face au mur, mains décollées",
+      "consigne": "Debout face au mur, bras tendus en haut, mains sur le mur. Décoller les mains de quelques centimètres sans cambrer, tenir, puis reposer.",
+      "duree": "5 × 5 s",
+      "attention": "Effort moyen (5 sur 10), sans bloquer le souffle. Épaules loin des oreilles, sans pincement",
+      "statut": "À valider",
+      "source": "Proposition Claude (24/12)",
       "preuve": "À rechercher",
       "aussiPour": []
     }

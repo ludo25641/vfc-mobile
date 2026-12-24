@@ -31,8 +31,13 @@
     { cle: 'sensoriel', cat: 'Sensoriel', facultatif: true },
     { cle: 'automassage', cat: 'Automassage', min: 7 },
     { cle: 'mobilisation', cat: 'Mobilisation', min: 8 },
-    { cle: 'amplitude', cat: 'Amplitude', min: 6 }
+    { cle: 'amplitude', cat: 'Amplitude', min: 4 },
+    { cle: 'fixer', cat: 'Fixer', min: 2 }   // tenir sans aide l'amplitude du jour, juste avant le test de fin
   ];
+  // Exercices proposés d'office à un client sans séance précédente sur cette zone. Sans liste ici : le premier de la zone.
+  const DEFAUTS = {
+    'Ligne arrière': { automassage: ['lig-balle-sous-le-pied', 'lig-rouleau-sur-les-mollets', 'lig-rouleau-derriere-les-cuisses'] }
+  };
   const MAX_EXOS = 3;
   const REPOS = 120;   // durée des repos mesurés (s) ; 180 dans les séances d'avant le 22/12/2026
   // Une partie contient une liste d'exercices ; les anciennes séances n'en ont qu'un (objet simple).
@@ -115,9 +120,9 @@
      Un écart « seul / avec aide » net suggère une amplitude disponible mais peu utilisée. */
   const REPERES = { ecartNet: 10, ecartVerif: 5, jambe: 70, assis: 5 };
   const EXOS_PISTE = {
-    controle: { sensoriel: ['sen-jambe-meme-angle'], mobilisation: ['han-elevation-active-des-jambes'] },
+    controle: { sensoriel: ['sen-jambe-meme-angle'], mobilisation: ['lig-charniere-de-hanche-avec-baton'] },
     raide: { automassage: ['lig-rouleau-sur-les-mollets', 'han-rouleau-devant-et-derriere-les-cuisses'], amplitude: ['lig-arriere-des-cuisses-avec-sangle'] },
-    mixte: { automassage: ['lig-rouleau-sur-les-mollets', 'han-rouleau-devant-et-derriere-les-cuisses'], mobilisation: ['han-elevation-active-des-jambes'], amplitude: ['lig-arriere-des-cuisses-avec-sangle'] },
+    mixte: { automassage: ['lig-rouleau-sur-les-mollets', 'han-rouleau-devant-et-derriere-les-cuisses'], mobilisation: ['lig-charniere-de-hanche-avec-baton'], amplitude: ['lig-arriere-des-cuisses-avec-sangle'] },
     coordination: { sensoriel: ['sen-bassin-retrouver-la-position'], mobilisation: ['han-inclinaison-pelvienne-bascules-du-bassin'] },
     dos: { automassage: ['col-balle-dans-le-haut-du-dos-contre-le-mur'], mobilisation: ['col-chat-et-vache'], amplitude: ['col-posture-de-l-enfant'] },
     apprehension: { sensoriel: ['sen-scan-des-appuis'] }
@@ -436,6 +441,6 @@
     return doc;
   }
 
-  const API = { pistes, bilanAide, aMilieu, lignesMilieu, NOTE_MARGE, gainMilieu, comparaisonMilieu, MILIEU, ZONES_MILIEU, MESURES, mesuresPour, ETAPES, BLOCS, REPOS, MAX_EXOS, listeExos, nomsSequence, DOMICILE, TRAVAIL, lireNombre, resumeRepos, resumeFC, courbeDepuisBins, criterePassage, comparaison, lecture, rapportSeance, rapportEvolution, etapeDe, etiquette, tag, sansGuide, f0, f1, signe, ecart, jj };
+  const API = { pistes, bilanAide, aMilieu, lignesMilieu, NOTE_MARGE, gainMilieu, comparaisonMilieu, MILIEU, ZONES_MILIEU, MESURES, mesuresPour, ETAPES, BLOCS, DEFAUTS, REPOS, MAX_EXOS, listeExos, nomsSequence, DOMICILE, TRAVAIL, lireNombre, resumeRepos, resumeFC, courbeDepuisBins, criterePassage, comparaison, lecture, rapportSeance, rapportEvolution, etapeDe, etiquette, tag, sansGuide, f0, f1, signe, ecart, jj };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.VFCSeance = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
