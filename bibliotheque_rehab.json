@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "miseAJour": "2026-12-23",
+  "miseAJour": "2026-12-24",
   "note": "Bibliothèque d'exercices rehab, étape 1 Mobilisation. Source de travail : tableau Claude « Bibliothèque d'exercices rehab ».",
   "zones": [
     "Hanches",
@@ -440,6 +440,21 @@
       "source": "Programme v1",
       "preuve": "À rechercher",
       "aussiPour": []
+    },
+    {
+      "id": "lig-charniere-de-hanche-avec-baton",
+      "zone": "Ligne arrière",
+      "categorie": "Mobilisation",
+      "exercice": "Charnière de hanche avec bâton",
+      "consigne": "Debout, pieds largeur de bassin, genoux légèrement fléchis, bâton le long du dos (tête, haut du dos, sacrum). Reculer les fesses, le buste s'incline, puis remonter en poussant dans les pieds.",
+      "duree": "8 à 10 lentes, puis 2 ou 3 tenues de 10 s en bas",
+      "attention": "Garder les trois contacts du bâton ; s'arrêter dès qu'un contact se perd. Client très raide : fesses vers un mur à 20 cm. Arrêter si douleur au dos",
+      "statut": "À valider",
+      "source": "Proposition Claude (24/12)",
+      "preuve": "À rechercher",
+      "aussiPour": [
+        "Hanches"
+      ]
     },
     {
       "id": "lig-mollets-au-mur",
