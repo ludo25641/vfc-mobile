@@ -5,16 +5,18 @@ const S_ = VFCSeance;
 const CLE = 'vfc_seances_rehab', CLE_EC = 'vfc_seance_rehab_en_cours';
 
 /* Phases dans l'ordre, selon l'étape. auto : enchaîne seule (le client est allongé, personne ne touche le téléphone).
-   mesure : phase de mesure du cœur (son signal compte). La ceinture reste posée pendant toute la séance. */
-function phasesPour(e) {
+   mesure : phase de mesure du cœur (son signal compte). La ceinture reste posée pendant toute la séance.
+   libre : sans chrono, on passe à la suite quand on veut. milieu : option « test intermédiaire » (étape 1). */
+function phasesPour(e, milieu) {
   const debut = [
     { id: 'calme', dur: 60, auto: true, mesure: true, titre: 'Retour au calme (10 à 11 min)', texte: 'Allongé, sans parler, respiration naturelle. Rien n\'est comparé : on efface l\'effet des tests.' },
     { id: 'repos1', dur: S_.REPOS, auto: e === 1, mesure: true, titre: 'Repos 1 (11 à 13 min)', texte: 'Même position, respiration naturelle, immobile. C\'est la mesure de départ.', suivant: 'Mesure de départ terminée : passer au travail' }
   ];
   if (e === 1) return debut.concat([
     { id: 'central', dur: 300, auto: true, mesure: true, titre: 'Respiration guidée (13 à 18 min)', texte: 'Suivre le guide, sans forcer. Si la tête tourne, respirer normalement.' },
-    { id: 'repos2', dur: S_.REPOS, mesure: true, titre: 'Repos 2 (18 à 20 min)', texte: 'Arrêter de suivre le guide : respiration naturelle, immobile.', suivant: 'Mesure terminée : passer à la mobilisation' },
-    { id: 'mobilisation', dur: 1260, titre: 'Mobilisation (20 à 41 min)', texte: 'Uniquement de la mobilisation : hanches, arrière des cuisses, haut du dos, selon le bilan. Mouvements lents, sur l\'expiration, sans forcer.', suivant: 'Passer au bilan' }
+    { id: 'repos2', dur: S_.REPOS, mesure: true, titre: 'Repos 2 (18 à 20 min)', texte: 'Arrêter de suivre le guide : respiration naturelle, immobile.', suivant: milieu ? 'Mesure terminée : passer au test de la jambe' : 'Mesure terminée : passer à la mobilisation' }
+  ], milieu ? [{ id: 'milieu', dur: 120, libre: true, titre: 'Test intermédiaire (20 à 22 min)', texte: 'Client toujours allongé, sans étirement ni échauffement. Comme au début : chaque jambe seule, puis avec la sangle.', suivant: 'C\'est noté : passer à la mobilisation' }] : [], [
+    { id: 'mobilisation', dur: 1260, titre: milieu ? 'Mobilisation (22 à 43 min)' : 'Mobilisation (20 à 41 min)', texte: 'Uniquement de la mobilisation : hanches, arrière des cuisses, haut du dos, selon le bilan. Mouvements lents, sur l\'expiration, sans forcer.', suivant: 'Passer au bilan' }
   ]);
   const travail = e === 2
     ? { id: 'activation', dur: 1500, titre: 'Activation (13 à 38 min)', texte: 'Uniquement de l\'activation : contractions douces dans l\'amplitude gagnée, une zone après l\'autre.' }
@@ -46,22 +48,48 @@ const erreur = (id, t) => { $(id).textContent = t || ''; $(id).hidden = !t; };
 document.querySelectorAll('select.note10').forEach(s => {
   s.innerHTML = '<option value="">non noté</option>' + Array.from({ length: 11 }, (_, i) => '<option>' + i + '</option>').join('');
 });
-function champsMesures(zone, suffixe) {
-  $(zone).innerHTML = S_.MESURES.map(m => '<label for="' + m.cle + suffixe + '">' + m.nom + ' (' + m.unite + ')' + (m.aide ? ' : ' + m.aide : '') + '</label>' +
-    '<input id="' + m.cle + suffixe + '" type="text" inputmode="' + (m.min < 0 ? 'text' : 'decimal') + '" autocomplete="off">').join('');
+function champsMesures(zone, suffixe, liste) {
+  $(zone).innerHTML = (liste || S_.MESURES).map(m => '<div class="mes" data-cle="' + m.cle + '"><label for="' + m.cle + suffixe + '">' + m.nom + ' (' + m.unite + ')' + (m.facultatif ? ', facultatif' : '') + (m.aide ? ' : ' + m.aide : '') + '</label>' +
+    '<input id="' + m.cle + suffixe + '" type="text" inputmode="' + (m.min < 0 ? 'text' : 'decimal') + '" autocomplete="off"></div>').join('');
 }
-champsMesures('mAvant', '1'); champsMesures('mApres', '2');
-const CHAMPS = ['nom', 'etape', 'numero', 'zone', 'repere', 'domicile', 'consigneDom', 'sommeil', 'stress', 'douleur1', 'raideur1', 'fait', 'format', 'rythme', 'affichage', 'douleur2', 'raideur2', 'exercice', 'remarques']
-  .concat(S_.MESURES.flatMap(m => [m.cle + '1', m.cle + '2']));
+champsMesures('mAvant', '1'); champsMesures('mApres', '2'); champsMesures('mMilieu', '3', S_.MILIEU);
+const CHAMPS = ['nom', 'etape', 'numero', 'zone', 'repere', 'domicile', 'consigneDom', 'sommeil', 'stress', 'douleur1', 'raideur1', 'fait', 'format', 'rythme', 'affichage', 'douleur2', 'raideur2', 'exercice', 'remarques', 'obsBassin', 'obsDos', 'obsAppr', 'obsDouleur']
+  .concat(S_.MESURES.flatMap(m => [m.cle + '1', m.cle + '2']), S_.MILIEU.map(m => m.cle + '3'));
 const noterChamps = () => { if (!etat) return; CHAMPS.forEach(id => { etat.champs[id] = $(id).value; }); sauver(); };
 document.addEventListener('input', noterChamps);
 document.addEventListener('change', noterChamps);
 
-function lireMesures(suffixe) {
+/* Seuls les tests de la zone choisie sont affichés et enregistrés. */
+const zoneSeance = () => $('zone').value;
+function majTests() {
+  const cles = S_.mesuresPour(zoneSeance()).map(m => m.cle), profil = !zoneSeance() || zoneSeance() === 'Ligne arrière';
+  document.querySelectorAll('#mAvant .mes, #mApres .mes').forEach(d => { d.hidden = !cles.includes(d.dataset.cle); });
+  ['obsBassin', 'obsDos'].forEach(id => { $(id).parentNode.hidden = !profil; });   // vue de profil de la flexion avant
+  $('tObs').textContent = profil ? 'Flexion avant, vue de profil (facultatif)' : 'Pendant les tests (facultatif)';
+  $('zoneTests').textContent = zoneSeance() ? 'Zone : ' + zoneSeance() : '';
+}
+function lireMesures(suffixe, liste) {
   const out = {}, faux = [];
-  S_.MESURES.forEach(m => { const v = S_.lireNombre($(m.cle + suffixe).value, m.min, m.max); if (Number.isNaN(v)) faux.push(m.nom); out[m.cle] = Number.isNaN(v) ? null : v; });
+  (liste || S_.mesuresPour(zoneSeance())).forEach(m => { const v = S_.lireNombre($(m.cle + suffixe).value, m.min, m.max); if (Number.isNaN(v)) faux.push(m.nom); out[m.cle] = Number.isNaN(v) ? null : v; });
   return { out, faux };
 }
+const lireObs = () => ({ bassin: $('obsBassin').value, dos: $('obsDos').value, apprehension: $('obsAppr').value, douleur: $('obsDouleur').value });
+/* ---------- pistes d'après le bilan : une aide au choix, jamais un choix imposé ---------- */
+const pistesDuBilan = () => S_.pistes(lireMesures('1').out, lireObs(), zoneSeance());
+const nomsExos = exos => BIB ? S_.BLOCS.map(b => (exos[b.cle] || []).map(exParId).filter(Boolean).map(e => e.exercice)).flat() : [];
+function remplirPistes(z, avecExos, enSeance) {
+  const p = pistesDuBilan(), vues = enSeance ? p.lignes.filter(l => !l.hors) : p.lignes;   // en séance : seulement ce qui concerne la zone
+  z.innerHTML = ''; z.hidden = !vues.length;
+  if (z.hidden) return p;
+  const h = document.createElement('h3'); h.textContent = 'Pistes d\'après le bilan'; z.appendChild(h);
+  vues.forEach(l => { const d = document.createElement('div'); d.className = 'piste ' + l.type; const b = document.createElement('b'); b.textContent = l.titre; d.append(b, l.texte); z.appendChild(d); });
+  const noms = nomsExos(p.exos);
+  if (avecExos && noms.length) { const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Exercices possibles : ' + noms.join(', ') + '. C\'est vous qui choisissez.'; z.appendChild(n); }
+  if (avecExos && !enSeance && vues.some(l => l.hors)) { const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Zone choisie : ' + $('zone').value + '. Les pistes de jambe et de bassin sont données pour information, elles ne changent pas les exercices de cette zone.'; z.appendChild(n); }
+  return p;
+}
+const majPistes = () => { if (etat && etat.ecran === 'eAvant') remplirPistes($('pistes'), etat.etape === 1); };
+document.addEventListener('input', majPistes); document.addEventListener('change', majPistes);
 const note = id => $(id).value === '' ? null : Number($(id).value);
 
 /* ---------- bibliothèque d'exercices (étape 1) ---------- */
@@ -74,14 +102,20 @@ fetch('bibliotheque_rehab.json').then(r => r.ok ? r.json() : null).then(j => {
 const exParId = id => BIB && BIB.exercices.find(e => e.id === id);
 const testDe = zone => BIB && BIB.exercices.find(e => e.zone === zone && e.categorie === 'Test repère');
 // Exercices d'une catégorie : ceux de la zone (et ceux cochés « sert aussi pour » cette zone), puis ceux des autres zones.
+const TOUTES = 'Toutes zones';   // exercices proposés quelle que soit la zone (partie Sensoriel)
 function exercicesPour(zone, cat) {
   const l = BIB ? BIB.exercices.filter(e => e.categorie === cat) : [];
-  const propres = l.filter(e => e.zone === zone || (e.aussiPour || []).includes(zone));
+  const propres = l.filter(e => e.zone === zone || e.zone === TOUTES || (e.aussiPour || []).includes(zone));
   return { propres, autres: l.filter(e => !propres.includes(e)) };
 }
 // Choix par défaut : ceux de la dernière séance de ce client sur la même zone, sinon le premier de la zone.
 function choixDefaut(zone, bloc) {
   const nom = String(etat.champs.nom || '').trim();
+  if (bloc.facultatif) {   // reprend le choix de la dernière séance du client, sinon rien
+    const der = lire().filter(s => s.nom === nom && s.sequence).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+    return (der ? S_.listeExos(der.sequence[bloc.cle]) : []).filter(c => c.id === 'autre' || exParId(c.id)).slice(0, S_.MAX_EXOS)
+      .map(c => ({ id: c.id, texte: c.id === 'autre' ? c.nom || '' : '' }));
+  }
   const prec = lire().filter(s => s.nom === nom && s.zone === zone && s.sequence && S_.listeExos(s.sequence[bloc.cle]).length).sort((a, b) => a.date < b.date ? 1 : -1)[0];
   if (prec) {
     const l = S_.listeExos(prec.sequence[bloc.cle]).filter(c => c.id === 'autre' || exParId(c.id)).slice(0, S_.MAX_EXOS);
@@ -90,7 +124,7 @@ function choixDefaut(zone, bloc) {
   const l = exercicesPour(zone, bloc.cat).propres;
   return [{ id: l.length ? l[0].id : 'autre', texte: '' }];
 }
-const ECOUVERT = { 'Ligne arrière': 'flexion avant, doigts-sol', 'Hanches': 'jambe tendue levée, droite et gauche', 'Colonne et cage thoracique': 'rotation du haut du dos, droite et gauche' };
+const TESTS_ZONE = { 'Ligne arrière': 'flexion avant debout et assise, jambe tendue seule et avec sangle', 'Hanches': 'jambe tendue seule et avec sangle', 'Colonne et cage thoracique': 'rotation du haut du dos, droite et gauche', 'Épaules et omoplates': 'lever de bras dos au mur, droite et gauche' };
 let zoneTouchee = false;
 function majZone() {
   const zone = $('zone').value, t = zone && testDe(zone);
@@ -98,11 +132,12 @@ function majZone() {
     const r = $('repere').value.trim(), tests = BIB.exercices.filter(e => e.categorie === 'Test repère').map(e => e.exercice);
     if (!r || tests.includes(r)) $('repere').value = t.exercice;
   }
-  let info = zone ? 'Test repère de cette zone : ' + (t ? t.exercice : '–') + '. ' : 'Les exercices de mobilisation seront proposés selon la zone.';
-  if (zone) info += ECOUVERT[zone] ? 'Il fait partie des mesures avant et après (' + ECOUVERT[zone] + ').' : 'Ce test n\'a pas encore de case de mesure : notez le résultat dans les remarques.';
+  let info = zone ? 'Tests avant et après : ' + TESTS_ZONE[zone] + '.' : 'Seuls les tests et les exercices de cette zone seront proposés.';
   const nom = $('nom').value.trim(), der = lire().filter(s => s.nom === nom && s.zone).sort((a, b) => a.date < b.date ? 1 : -1)[0];
-  if (zone && der && der.zone !== zone) info += ' Zone différente de la dernière séance (' + der.zone + ') : toutes les mesures restent faites, le suivi continue.';
+  if (zone && der && der.zone !== zone) info += ' Zone différente de la dernière séance (' + der.zone + ') : les tests changent aussi, pas de comparaison directe avec elle.';
   $('zoneInfo').textContent = info;
+  $('zMilieu').hidden = !(etapeChoisie() === 1 && S_.ZONES_MILIEU.includes(zone));   // le test intermédiaire porte sur la jambe
+  majTests();
   noterChamps();
 }
 $('zone').addEventListener('change', () => { zoneTouchee = true; majZone(); });
@@ -112,11 +147,25 @@ function dessinerSequence() {
   z.innerHTML = '';
   if (!BIB || !zone || etat.etape !== 1) { z.hidden = true; return false; }
   z.hidden = false; etat.seq = etat.seq || {};
+  {
+    const zp = document.createElement('div'); zp.id = 'pistesSeq'; const p = remplirPistes(zp, true, true);
+    if (!zp.hidden) z.appendChild(zp);
+    if (nomsExos(p.exos).length) {
+      const bt = document.createElement('button'); bt.type = 'button'; bt.id = 'btnPistes'; bt.className = 'exPlus'; bt.textContent = 'Utiliser ces exercices';
+      bt.addEventListener('click', () => {
+        const fait = Object.values(etat.seq).some(l => S_.listeExos(l).some(c => c.fait));
+        if (fait && !confirm('Des exercices sont déjà cochés « fait » dans ces parties. Les remplacer ?')) return;
+        S_.BLOCS.forEach(b => { const ids = (p.exos[b.cle] || []).filter(exParId); if (ids.length) etat.seq[b.cle] = ids.map(id => ({ id, texte: '' })); });
+        dessinerSequence();
+      });
+      zp.appendChild(bt);
+    }
+  }
   S_.BLOCS.forEach(b => {
     etat.seq[b.cle] = etat.seq[b.cle] ? S_.listeExos(etat.seq[b.cle]) : choixDefaut(zone, b);
     const liste = etat.seq[b.cle], d = document.createElement('div'); d.className = 'bloc';
     const h = document.createElement('h3'), dur = document.createElement('span');
-    h.textContent = b.cat; dur.textContent = 'environ ' + b.min + ' min'; h.appendChild(dur);
+    h.textContent = b.cat; dur.textContent = b.facultatif ? 'facultatif, 2 à 4 min' : 'environ ' + b.min + ' min'; h.appendChild(dur);
     d.appendChild(h);
     liste.forEach((choix, i) => d.appendChild(dessinerExercice(zone, b, liste, choix, i)));
     if (liste.length < S_.MAX_EXOS) {
@@ -138,7 +187,7 @@ function dessinerExercice(zone, b, liste, choix, i) {
   const bloc = document.createElement('div'); bloc.className = 'exo';
   const sel = document.createElement('select'); sel.id = 'seq_' + b.cle + (i ? '_' + i : '');
   const { propres, autres } = exercicesPour(zone, b.cat);
-  [[zone, propres], ['Autres zones', autres]].forEach(([lab, l]) => {
+  [[zone, propres.filter(e => e.zone !== TOUTES)], [TOUTES, propres.filter(e => e.zone === TOUTES)], ['Autres zones', autres]].forEach(([lab, l]) => {
     if (!l.length) return;
     const g = document.createElement('optgroup'); g.label = lab;
     l.forEach(e => { const o = document.createElement('option'); o.value = e.id; o.textContent = e.exercice + (lab === 'Autres zones' ? ' (' + e.zone + ')' : ''); g.appendChild(o); });
@@ -166,7 +215,7 @@ function dessinerExercice(zone, b, liste, choix, i) {
   sel.addEventListener('change', () => { choix.id = sel.value; choix.fait = false; cc.checked = false; marquer(); maj(); sauver(); });
   libre.addEventListener('input', () => { choix.texte = libre.value; sauver(); });
   bloc.append(sel, libre, det, coche); marquer();
-  if (liste.length > 1) {
+  if (liste.length > 1 || b.facultatif) {
     const moins = document.createElement('button'); moins.type = 'button'; moins.className = 'exMoins'; moins.textContent = 'Retirer cet exercice';
     moins.addEventListener('click', () => { liste.splice(i, 1); dessinerSequence(); });
     bloc.appendChild(moins);
@@ -188,12 +237,19 @@ try { if (localStorage.getItem('vfc_guide') === 'piste') $('affichage').value = 
 $('nom').addEventListener('input', proposerRythme);   // « input » : « change » déplaçait la page au moment d'appuyer ailleurs
 /* Étape et numéro de séance : proposés d'après les séances déjà enregistrées de ce client. */
 let etapeTouchee = false;
+/* Option « test intermédiaire » : le choix est gardé d'une séance à l'autre. */
+const CLE_MILIEU = 'vfc_test_intermediaire';
+try { $('milieu').checked = localStorage.getItem(CLE_MILIEU) === '1'; } catch (e) { /* décoché */ }
+$('milieu').addEventListener('change', () => { try { localStorage.setItem(CLE_MILIEU, $('milieu').checked ? '1' : '0'); } catch (e) { /* rien */ } });
+function majMilieu() {
+  $('noteMilieu').hidden = !etat.milieu;
+  $('tBilan').textContent = etat.milieu ? 'Bilan (43 à 47 min)' : 'Bilan (41 à 45 min)';
+}
 function majFormulaire() {
   const e = etapeChoisie();
   $('zFormat').hidden = e !== 1;
   $('zRythme').hidden = e !== 1 || $('format').value === 'repos';
   $('zDomicile').hidden = e === 1;
-  $('zZone').hidden = e !== 1;
 }
 function proposerEtape() {
   const nom = $('nom').value.trim(), h = lire().filter(s => s.nom === nom).sort((a, b) => a.date < b.date ? -1 : 1);
@@ -314,23 +370,24 @@ function montrer(id) {
 }
 function nouvelleSeance() {
   etat = { id: Date.now(), date: new Date().toISOString(), ecran: 'eAccueil', phase: 0, debut: null, rr: { repos1: [], repos2: [] }, champs: {}, ceinture: false, depart: null,
-    etape: 1, tmp: [], bins: {}, fc: {}, jalons: [], seq: null };
+    etape: 1, milieu: false, refaire: false, tmp: [], bins: {}, fc: {}, jalons: [], seq: null };
 }
 function allerAvant(avecCeinture) {
   const nom = $('nom').value.trim();
   if (!nom) { erreur('err', 'Indiquez le prénom du client.'); return; }
+  if (!zoneSeance()) { erreur('err', 'Choisissez la zone à travailler : elle détermine les tests.'); return; }
   if (!$('accord').checked) { erreur('err', 'Cochez l\'accord du client avant de continuer.'); return; }
   if (etapeChoisie() === 1 && !$('zRythme').hidden && !Number.isFinite(S_.lireNombre($('rythme').value, 4, 8))) { erreur('err', 'Le rythme doit être compris entre 4 et 8 cycles par minute.'); return; }
   const n = S_.lireNombre($('numero').value, 1, 9);
   if (!Number.isFinite(n) || n !== Math.round(n)) { erreur('err', 'Le numéro de séance doit être un nombre entier de 1 à 9.'); return; }
   erreur('err', '');
-  etat.etape = etapeChoisie(); PHASES = phasesPour(etat.etape);
+  etat.etape = etapeChoisie(); etat.milieu = etat.etape === 1 && S_.ZONES_MILIEU.includes(zoneSeance()) && $('milieu').checked; PHASES = phasesPour(etat.etape, etat.milieu); majMilieu();
   etat.ceinture = avecCeinture; etat.depart = Date.now(); etat.date = new Date().toISOString(); etat.ecran = 'eAvant';
-  noterChamps(); ecranAllume(); ctx(); montrer('eAvant');
+  noterChamps(); ecranAllume(); ctx(); majTests(); montrer('eAvant'); majPistes();
 }
 function lancerPhase(i) {
   const p = PHASES[i];
-  etat.phase = i; etat.ecran = 'ePhase'; etat.debut = Date.now(); etat.finie = false; etat.tmp = [];
+  etat.phase = i; etat.ecran = 'ePhase'; etat.debut = Date.now(); etat.finie = false; etat.refaire = false; etat.tmp = [];
   if (p.id === 'repos1' || p.id === 'repos2') etat.rr[p.id] = [];
   etat.jalons = etat.jalons.filter(j => j[0] !== p.id && j[0] !== 'bilan'); etat.jalons.push([p.id, Math.round((Date.now() - etat.depart) / 1000)]);
   suivreVfc(p.id); sauver(); dessinerPhase(); montrer('ePhase'); tic();
@@ -339,19 +396,30 @@ function dessinerPhase() {
   const p = PHASES[etat.phase], repos = p.id === 'central' && etat.champs.format === 'repos';
   $('pTitre').textContent = (repos ? 'Repos calme (13 à 18 min)' : p.titre);
   $('pConsigne').textContent = repos ? 'Allongé, respiration naturelle, sans guide. Séance de comparaison.' : p.texte;
-  $('zSeq').hidden = true;
-  if (p.id === 'mobilisation' && dessinerSequence()) $('pConsigne').textContent = 'Zone : ' + etat.champs.zone + '. Automassage, puis mobilisation, puis amplitude : lentement, sur l\'expiration, sans forcer.';
+  $('zSeq').hidden = true; $('mMilieu').hidden = p.id !== 'milieu'; $('chrono').hidden = !!p.libre;
+  if (p.id === 'mobilisation' && dessinerSequence()) $('pConsigne').textContent = 'Zone : ' + etat.champs.zone + '. Sensoriel si besoin, automassage, puis mobilisation, puis amplitude : lentement, sur l\'expiration, sans forcer.';
   majVue();
-  $('pSuivant').hidden = true; $('pPasser').hidden = false;
+  $('pSuivant').hidden = !p.libre; $('pPasser').hidden = !!p.libre; $('pPasser').textContent = 'Passer à la suite';
+  if (p.libre) $('pSuivant').textContent = p.suivant;
   erreur('pErr', '');
+}
+/* Durée de signal reçue pendant un repos mesuré, si elle est trop courte pour la comparaison ; sinon null. */
+function signalCourt(id) {
+  const recu = Math.round(etat.rr[id].reduce((t, v) => t + v, 0) / 1000);
+  return recu < S_.REPOS - 20 ? recu : null;
 }
 function finPhase() {
   const i = etat.phase;
   if (etat.debut && Date.now() - etat.debut < 700) return;   // double appui
   sonGuide(false);
+  if (PHASES[i].id === 'milieu') {
+    const { out, faux } = lireMesures('3', S_.MILIEU);
+    if (faux.length) { alert('Valeur à corriger : ' + faux.join(', ')); return; }
+    if (Object.values(out).every(v => v === null) && !confirm('Aucune mesure notée. Passer à la mobilisation quand même ?')) return;
+  }
   if (etat.ceinture && PHASES[i].id === 'repos2') {
-    const recu = Math.round(etat.rr.repos2.reduce((t, v) => t + v, 0) / 1000);
-    if (recu < S_.REPOS - 20 && confirm('Signal trop court pour ' + PHASES[i].titre.replace(/ \(.*/, '').toLowerCase() + ' : ' + recu + ' s sur ' + S_.REPOS + '.\n\nOK : recommencer cette mesure.\nAnnuler : continuer quand même.')) { lancerPhase(i); return; }
+    const recu = signalCourt('repos2');
+    if (recu !== null && confirm('Signal trop court pour ' + PHASES[i].titre.replace(/ \(.*/, '').toLowerCase() + ' : ' + recu + ' s sur ' + S_.REPOS + '.\n\nOK : recommencer cette mesure.\nAnnuler : continuer quand même.')) { lancerPhase(i); return; }
   }
   if (etat.ceinture && etat.tmp.length) etat.fc[PHASES[i].id] = S_.resumeFC(etat.tmp);
   if (i + 1 < PHASES.length) lancerPhase(i + 1);
@@ -376,12 +444,13 @@ function tic() {
   if (!etat || !etat.depart) return;
   const total = (Date.now() - etat.depart) / 1000;
   $('bTemps').textContent = 'séance ' + mmss(total);
-  $('prog').firstElementChild.style.width = Math.min(100, total / 27) + '%';   // 45 min = 100 %
+  $('prog').firstElementChild.style.width = Math.min(100, total / (etat.milieu ? 28.2 : 27)) + '%';   // 45 min (47 avec le test intermédiaire) = 100 %
   const N = PHASES.length + 2;
   $('bEtape').textContent = (S_.ETAPES[etat.etape] || '') + ' · étape ' + (etat.ecran === 'ePhase' ? etat.phase + 2 : etat.ecran === 'eAvant' ? 1 : N) + ' / ' + N;
   if (etat.ecran !== 'ePhase' || !etat.debut) return;
   const p = PHASES[etat.phase], reste = p.dur - (Date.now() - etat.debut) / 1000;
   $('chrono').textContent = mmss(reste);
+  if (p.libre) { erreur('pErr', ''); if ($('btnRebrancher')) $('btnRebrancher').remove(); return; }
   if (etat.ceinture && reste > 0) {
     const coupe = !ble.voulu ? 'Ceinture non connectée.' : (Date.now() - ble.dernier > 8000 ? 'Plus de signal de la ceinture : vérifiez qu\'elle est en place et humide.' : '');
     erreur('pErr', coupe);
@@ -389,8 +458,12 @@ function tic() {
   } else erreur('pErr', '');
   if ($('btnRebrancher') && ble.voulu) $('btnRebrancher').remove();
   if (reste <= 0) {
-    if (!etat.finie) { etat.finie = true; bip(); sauver(); }
-    if (p.auto) finPhase();
+    if (!etat.finie) { etat.finie = true; bip(); etat.refaire = etat.ceinture && p.id === 'repos1' && signalCourt('repos1') !== null; sauver(); }
+    if (etat.refaire) {   // repos 1 incomplet : on attend une décision au lieu d'enchaîner, sinon la comparaison est perdue
+      erreur('pErr', 'Signal trop court pour le repos 1 : ' + signalCourt('repos1') + ' s sur ' + S_.REPOS + '. Vérifiez la ceinture (état en haut de l\'écran), puis recommencez. Sans cette mesure, pas de comparaison du cœur avant et après.');
+      if ($('pSuivant').hidden) { $('pSuivant').textContent = 'Recommencer le repos 1'; $('pSuivant').hidden = false; $('pPasser').textContent = 'Continuer sans cette mesure'; $('pPasser').hidden = false; }
+    }
+    else if (p.auto) finPhase();
     else {
       sonGuide(false);
       $('pSuivant').textContent = p.suivant || 'Étape suivante';
@@ -497,10 +570,10 @@ $('btnCardio').onclick = () => {
   if (faux.length) { alert('Valeur à corriger : ' + faux.join(', ')); return; }
   ctx(); lancerPhase(0);
 };
-$('pSuivant').onclick = () => finPhase();
+$('pSuivant').onclick = () => { if (etat.refaire) lancerPhase(etat.phase); else finPhase(); };
 $('pPasser').onclick = () => {
   const p = PHASES[etat.phase];
-  if (etat.ceinture && p.mesure && !confirm('Passer « ' + p.titre.replace(/ \(.*/, '') + ' » avant la fin ? La mesure sera moins fiable.')) return;
+  if (!etat.refaire && etat.ceinture && p.mesure && !confirm('Passer « ' + p.titre.replace(/ \(.*/, '') + ' » avant la fin ? La mesure sera moins fiable.')) return;
   finPhase();
 };
 $('pRefaire').onclick = () => lancerPhase(etat.phase);
@@ -509,7 +582,7 @@ $('retour').addEventListener('click', e => { if (etat && etat.depart && etat.ecr
 window.addEventListener('beforeunload', e => { if (ble.voulu) { e.preventDefault(); e.returnValue = ''; } });
 
 $('btnEnregistrer').onclick = () => {
-  const a = lireMesures('1'), b = lireMesures('2'), faux = a.faux.concat(b.faux);
+  const a = lireMesures('1'), b = lireMesures('2'), mi = etat.milieu ? lireMesures('3', S_.MILIEU) : null, faux = a.faux.concat(b.faux, mi ? mi.faux : []);
   if (faux.length) { erreur('err2', 'Valeur à corriger : ' + [...new Set(faux)].join(', ')); return; }
   const c = etat.champs;
   const s = {
@@ -520,9 +593,11 @@ $('btnEnregistrer').onclick = () => {
     rythme: parseFloat(String(c.rythme).replace(',', '.')) || 6, fait: c.fait || '',
     avant: Object.assign({ sommeil: note('sommeil'), stress: note('stress'), douleur: note('douleur1'), raideur: note('raideur1') }, a.out),
     apres: Object.assign({ douleur: note('douleur2'), raideur: note('raideur2') }, b.out),
+    obs: lireObs(),
+    milieu: mi && Object.values(mi.out).some(v => v !== null) ? mi.out : null,
     repos1: etat.ceinture ? S_.resumeRepos(etat.rr.repos1) : null, repos2: etat.ceinture ? S_.resumeRepos(etat.rr.repos2) : null,
     rr: etat.rr, exercice: $('exercice').value.trim(), remarques: $('remarques').value.trim(),
-    zone: etat.etape === 1 ? String(c.zone || '') : '',
+    zone: String(c.zone || ''),
     sequence: etat.etape === 1 && etat.seq ? Object.fromEntries(Object.entries(etat.seq).map(([k, l]) => [k, S_.listeExos(l).map(v => {
       const e = exParId(v.id); return { id: v.id, nom: v.id === 'autre' ? String(v.texte || '').trim() : e ? e.exercice : '', fait: !!v.fait };
     })])) : null
@@ -545,9 +620,18 @@ function rangee(z, a, b) { const d = document.createElement('div'); d.className 
 function montrerResultat(s) {
   const z = $('resultat'); z.innerHTML = '<h2>Séance enregistrée' + (s.etape ? ' · ' + S_.etiquette(s) : '') + '</h2>';
   const c = S_.comparaison(s), av = s.avant, ap = s.apres;
-  const ligne = (nom, x, y, u) => { if (x === null && y === null) return; rangee(z, nom, S_.f1(x) + ' > ' + S_.f1(y) + ' ' + u + (x !== null && y !== null ? '  (' + S_.signe(y - x) + ')' : '')); };
+  const ligne = (nom, x, y, u) => { if (x == null && y == null) return; rangee(z, nom, S_.f1(x) + ' > ' + S_.f1(y) + ' ' + u + (x != null && y != null ? '  (' + S_.signe(y - x) + ')' : '')); };
   ligne('Douleur', av.douleur, ap.douleur, ''); ligne('Raideur', av.raideur, ap.raideur, '');
   S_.MESURES.forEach(m => ligne(m.nom, av[m.cle], ap[m.cle], m.unite));
+  S_.bilanAide(av, ap).forEach(b => {
+    ligne('Écart seul / avec sangle, ' + b.nom, b.e1, b.e2, '°');
+    if (b.rejoint) { const q = document.createElement('p'); q.className = 'note'; q.textContent = 'Jambe ' + b.nom + ' : seul, le client atteint maintenant ce qu\'il faisait avec la sangle au début.'; z.appendChild(q); }
+  });
+  const lm = S_.lignesMilieu(s);
+  if (lm.length) {
+    const h = document.createElement('h3'); h.textContent = 'Test intermédiaire'; z.appendChild(h);
+    lm.concat(S_.NOTE_MARGE).forEach((t, i) => { const q = document.createElement('p'); q.className = i < lm.length ? 'exTxt' : 'note'; q.textContent = t; z.appendChild(q); });
+  }
   if (s.repos1 && s.repos2) { ligne('RMSSD au repos', s.repos1.rm ?? null, s.repos2.rm ?? null, 'ms'); ligne('FC au repos', s.repos1.fc ?? null, s.repos2.fc ?? null, 'bpm'); }
   const tr = S_.TRAVAIL.find(id => s.fcPhases && s.fcPhases[id] && s.fcPhases[id].fc);
   if (tr) rangee(z, 'FC pendant le travail', Math.round(s.fcPhases[tr].fc) + ' bpm (max ' + Math.round(s.fcPhases[tr].max) + ')');
@@ -620,9 +704,9 @@ function dessinerHisto() {
   let ec = null; try { ec = JSON.parse(localStorage.getItem(CLE_EC) || 'null'); } catch (e) { ec = null; }
   if (ec && ec.depart && Date.now() - ec.depart < 3 * 3600 * 1000 && confirm('Reprendre la séance interrompue de ' + (ec.champs.nom || '?') + ' ?')) {
     etat = ec; etat.etape = etat.etape || 1; etat.tmp = etat.tmp || []; etat.bins = etat.bins || {}; etat.fc = etat.fc || {}; etat.jalons = etat.jalons || []; etat.seq = etat.seq || null;
-    PHASES = phasesPour(etat.etape);
+    etat.milieu = !!etat.milieu; PHASES = phasesPour(etat.etape, etat.milieu); majMilieu();
     CHAMPS.forEach(id => { if (etat.champs[id] !== undefined) $(id).value = etat.champs[id]; });
-    $('accord').checked = true; majFormulaire();
+    $('accord').checked = true; majFormulaire(); majTests();
     ecranAllume();
     if (etat.ecran === 'ePhase') {
       if (PHASES[etat.phase].mesure) {
@@ -633,7 +717,7 @@ function dessinerHisto() {
         erreur('pErr', 'Séance reprise. ' + (etat.ceinture ? 'Reconnectez la ceinture puis recommencez cette étape.' : 'Appuyez sur « Recommencer cette étape ».'));
         if (etat.ceinture) { const b = document.createElement('button'); b.id = 'btnRebrancher'; b.textContent = 'Reconnecter la ceinture'; b.onclick = async () => { if (await connecter('pErr')) lancerPhase(etat.phase); }; $('pErr').after(b); }
       } else { dessinerPhase(); montrer('ePhase'); }   // travail : le chrono continue, la ceinture se reconnecte
-    } else montrer(etat.ecran);
+    } else { montrer(etat.ecran); majPistes(); }
   } else {
     oublier(); nouvelleSeance(); montrer('eAccueil');
   }

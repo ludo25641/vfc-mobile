@@ -69,6 +69,22 @@ SEANCE REHAB (45 min, un seul client)
      repos 2 (2 min), mobilisation (21 min), bilan. On compare le RMSSD et la FC du repos 1 et du repos 2.
    - Étapes 2 et 3 : accueil, mobilité avant, retour au calme 1 min, repos 1 (2 min), travail (25 min), retour au calme (1 min),
      repos de fin (2 min), bilan. Pas de respiration guidée en séance : elle se fait à la maison.
+   - Zone choisie à l'accueil (obligatoire, à toutes les étapes) : elle décide des tests avant et après.
+     Ligne arrière : flexion avant debout, flexion assise, jambe tendue seule et avec sangle. Hanches : jambe tendue seule et avec sangle.
+     Colonne et cage thoracique : rotation du haut du dos. Épaules et omoplates : lever de bras dos au mur (distance pouce-mur, cm).
+     Pour changer un test de zone : champ « zones » de MESURES dans seance.js.
+   - Bilan : mesures facultatives « jambe tendue avec sangle » et « flexion assise, doigts-mur », et observations de profil.
+     Pistes affichées d'après les résultats (repères de travail dans seance.js : REPERES). « Utiliser ces exercices »
+     remplit les menus de la mobilisation ; rien n'est imposé. Douleur pendant un test : aucune piste.
+     Jambe limitée même avec la sangle (moins de 70°) : piste « raide » d'abord. Jambe à 70° ou plus seule : pas de piste.
+     Zone Colonne : seules les pistes du dos et de l'appréhension remplissent les menus.
+   - Test intermédiaire (option à cocher à l'accueil, étape 1, zones Ligne arrière et Hanches, choix mémorisé) : la jambe est remesurée juste après le repos 2,
+     avant tout mouvement. Séance de 47 min environ. PDF de séance : colonne « Milieu » et gain avant / après le travail.
+     PDF d'évolution : gain moyen au milieu, respiration guidée contre repos calme (faire au moins 2 séances de chaque).
+     Un écart de moins de 6° est marqué « incertain ». Option décochée : rien ne change dans la séance ni dans les PDF.
+   - Repos 1 avec un signal de ceinture trop court : l'appli s'arrête et propose de recommencer ou de continuer sans la mesure.
+   - Mobilisation : partie « Sensoriel » facultative avant l'automassage (0 à 3 exercices : ceux de la zone, puis ceux de toutes les zones).
+     Elle est comprise dans les 21 min. Le choix est repris à la séance suivante du même client.
    - Case « Exercice fait » sous chaque exercice. Vue praticien : les graphes de la page Cohérence cardiaque.
    - Angles au téléphone (bilans avant et après) : bouton « Mesurer », une mesure par test, « Refaire » si elle est ratée.
      Jambe tendue : téléphone sur le devant du tibia. Rotation : à la verticale sur le sternum, bras croisés.

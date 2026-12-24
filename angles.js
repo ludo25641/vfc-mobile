@@ -1,4 +1,4 @@
-/* Mesure d'un angle avec les capteurs du téléphone, dans les bilans avant et après. Une mesure par test, « Refaire » si elle est ratée. */
+/* Mesure d'un angle avec les capteurs du téléphone, dans les bilans avant et après et au test intermédiaire (suffixe 3). Une mesure par test, « Refaire » si elle est ratée. */
 'use strict';
 (() => {
   const rad = Math.PI / 180;
@@ -17,7 +17,8 @@
   }
   const JAMBE = 'Téléphone sur le devant du tibia, dans la longueur. L\'autre jambe reste au sol.';
   const DOS = 'Assis, téléphone à la verticale sur le sternum, bras croisés par-dessus. Bassin fixe, face à l\'avant au départ.';
-  const TESTS = { jambeD: { calcul: inclinaison, aide: JAMBE }, jambeG: { calcul: inclinaison, aide: JAMBE }, rotD: { calcul: rotation, aide: DOS }, rotG: { calcul: rotation, aide: DOS } };
+  const SANGLE = 'Même position, sangle sous le pied : le client s\'aide lui-même, sans forcer. S\'arrêter dès que ça tire nettement.';
+  const TESTS = { jambeDa: { calcul: inclinaison, aide: SANGLE }, jambeGa: { calcul: inclinaison, aide: SANGLE }, jambeD: { calcul: inclinaison, aide: JAMBE }, jambeG: { calcul: inclinaison, aide: JAMBE }, rotD: { calcul: rotation, aide: DOS }, rotG: { calcul: rotation, aide: DOS } };
   const ATTENTE = 5, TENUE = 2000, LIMITE = 45;   // s avant le zéro, ms immobile, s au plus
 
   let q = null, essai = null, AC = null;
@@ -67,7 +68,7 @@
     }
   }, 100);
 
-  ['1', '2'].forEach(suffixe => Object.keys(TESTS).forEach(cle => {
+  ['1', '2', '3'].forEach(suffixe => Object.keys(TESTS).forEach(cle => {
     const champ = el(cle + suffixe); if (!champ) return;
     const nom = VFCSeance.MESURES.find(m => m.cle === cle).nom;
     const ligne = document.createElement('div'); ligne.className = 'angleLigne';

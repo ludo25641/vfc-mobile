@@ -1,0 +1,29 @@
+﻿IDÉE : APPLI DE SUIVI QUOTIDIEN (Polar Verity Sense)
+Noté le 22 décembre 2026 - projet personnel
+
+L'idée
+Une appli de suivi santé au quotidien, comme celles des montres connectées,
+mais plus complète et facile à comprendre.
+
+Écrans de la maquette
+1. Le jour : récupération, cœur, zones d'effort, activité, charge de la semaine
+2. La nuit : phases estimées, cœur, VFC, respiration, mouvements, qualité du signal
+3. Respiration : séances, avant et après, progression
+4. Tendances : 30 jours, ce qui semble aider
+
+Style retenu
+Sobre et professionnel, un peu ludique. Beaucoup de graphiques, des moyennes
+et des textes explicatifs. On allégera à l'usage.
+
+Widgets
+Chaque bloc doit pouvoir être déplacé (celui du bas en haut, etc.).
+Maquette : bouton « Réorganiser » avec « Tout en haut », monter, descendre.
+Plus tard dans la vraie appli : glisser au doigt après un appui long,
+et possibilité de masquer un bloc.
+
+Maquette en ligne (chiffres d'exemple inventés)
+https://claude.ai/artifact/X1bPmhmk4QJDzWSxdRUNmP
+
+Prochaine étape
+Enregistrer une nuit complète avec le brassard, puis construire l'appli
+avec les vraies données.

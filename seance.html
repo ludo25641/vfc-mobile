@@ -56,6 +56,8 @@
   .angleLigne{display:flex;gap:8px} .angleLigne input{flex:1;min-width:0} .angleLigne button{flex:none;white-space:nowrap}
   #angle{position:fixed;inset:0;z-index:20;background:var(--bg);padding:24px 16px;text-align:center;display:flex;flex-direction:column;justify-content:center}
   #aVal{font-size:72px;font-weight:800;min-height:90px} #aAide{color:var(--mut);line-height:1.5} #aMsg{font-size:19px;min-height:52px}
+  .piste{border-left:3px solid var(--line);padding:6px 10px;margin:8px 0;font-size:14px;line-height:1.45} .piste b{display:block}
+  .piste.controle,.piste.coordination,.piste.apprehension{border-color:#7fb0f0} .piste.raide,.piste.mixte,.piste.dos{border-color:#f0b35f} .piste.ok{border-color:#5fc79a} .piste.stop{border-color:#f07f7f}
   [hidden]{display:none!important}
 </style></head><body>
 <header><h1>🦴 Séance rehab</h1><a class="retour" id="retour" href="mobilite.html">← Mobilité</a></header>
@@ -72,7 +74,7 @@
       <div><label for="numero">Séance n° dans l'étape</label><input id="numero" type="number" inputmode="numeric" min="1" max="9" step="1" value="1"></div>
     </div>
     <div class="note" id="etapeInfo">Saisissez le prénom pour retrouver l'étape et le numéro de séance.</div>
-    <div id="zZone"><label for="zone">Zone travaillée (choisie au bilan d'entrée)</label>
+    <div id="zZone"><label for="zone">Zone à travailler (elle choisit les tests et les exercices)</label>
       <select id="zone"><option value="">à choisir</option><option>Hanches</option><option>Colonne et cage thoracique</option><option>Ligne arrière</option><option>Épaules et omoplates</option></select>
       <div class="note" id="zoneInfo"></div></div>
     <label for="repere">Test repère de ce client (le même à chaque séance)</label><input id="repere" type="text" maxlength="60" autocomplete="off" placeholder="par exemple : flexion multisegmentaire">
@@ -94,6 +96,7 @@
       <label for="affichage">Affichage pour le client</label>
       <select id="affichage"><option value="jauge">Jauge (conseillé)</option><option value="piste">Piste avec son cœur en direct</option></select>
       <label class="coche"><input type="checkbox" id="son" checked> <span>Son qui accompagne la respiration</span></label></div>
+    <div id="zMilieu" hidden><label class="coche"><input type="checkbox" id="milieu"> <span>Test intermédiaire (période de test) : remesurer la jambe juste après le repos 2, avant de bouger. Ajoute environ 2 min.</span></label></div>
     <label class="coche"><input type="checkbox" id="accord"> <span>Le client est d'accord pour que ses données (cœur, douleur, mesures) soient enregistrées dans ce téléphone.</span></label>
     <div id="err" class="alerte" hidden></div>
     <button id="btnCeinture" class="gros">Connecter la ceinture</button>
@@ -106,8 +109,18 @@
 <section id="eAvant" hidden>
   <div class="card">
     <h2>Mobilité avant (5 à 10 min)</h2>
+    <p class="exTxt" id="zoneTests"></p>
     <p class="note">Mêmes consignes et même ordre à chaque séance. Pour les angles : « Mesurer » avec le téléphone, ou saisie à la main.</p>
+    <p class="note" id="noteMilieu" hidden>Test intermédiaire activé : avant la première mesure, 3 montées d'essai par jambe, car répéter le test échauffe déjà. Puis chaque jambe seule, et avec la sangle.</p>
     <div id="mAvant"></div>
+    <h3 id="tObs">Pendant les tests (facultatif)</h3>
+    <div class="deux">
+      <div><label for="obsBassin">Bassin</label><select id="obsBassin"><option value="">non noté</option><option value="bien">bascule bien</option><option value="peu">bascule peu</option></select></div>
+      <div><label for="obsDos">Dos</label><select id="obsDos"><option value="">non noté</option><option value="rond">s'arrondit partout</option><option value="plat">une zone reste plate</option></select></div>
+      <div><label for="obsAppr">Appréhension</label><select id="obsAppr"><option value="">non noté</option><option value="non">non</option><option value="oui">oui</option></select></div>
+      <div><label for="obsDouleur">Douleur pendant un test</label><select id="obsDouleur"><option value="">non noté</option><option value="non">non</option><option value="oui">oui</option></select></div>
+    </div>
+    <div id="pistes" hidden></div>
     <button id="btnCardio" class="gros">Allonger le client et lancer le retour au calme</button>
   </div>
 </section>
@@ -118,6 +131,7 @@
     <h2 id="pTitre"></h2>
     <p class="note" id="pConsigne"></p>
     <div id="chrono">0:00</div>
+    <div id="mMilieu" hidden></div>
     <div id="zSeq" hidden></div>
     <div id="zGuide" hidden>
       <div class="vj" id="vueJauge"><div id="jauge"><div id="jNiv"></div><i style="top:25%"></i><i style="top:50%"></i><i style="top:75%"></i></div>
@@ -147,7 +161,7 @@
 <!-- 9. Bilan -->
 <section id="eBilan" hidden>
   <div class="card">
-    <h2>Bilan (41 à 45 min)</h2>
+    <h2 id="tBilan">Bilan (41 à 45 min)</h2>
     <div id="mApres"></div>
     <div class="deux">
       <div><label for="douleur2">Douleur (0 à 10)</label><select id="douleur2" class="note10"></select></div>

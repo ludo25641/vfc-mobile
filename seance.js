@@ -3,17 +3,32 @@
   'use strict';
   const VFC = root.VFC || (typeof require !== 'undefined' ? require('./calc.js') : null);
 
+  // Zones de travail : la zone choisie à l'accueil détermine les tests affichés avant et après, et les exercices.
+  const LA = 'Ligne arrière', HA = 'Hanches', CO = 'Colonne et cage thoracique', EP = 'Épaules et omoplates';
   const MESURES = [
-    { cle: 'doigts', nom: 'Flexion avant, doigts-sol', unite: 'cm', mieux: -1, aide: 'distance entre les doigts et le sol ; 0 s\'il le touche', min: -40, max: 100 },
-    { cle: 'jambeD', nom: 'Jambe tendue levée, droite', unite: '°', mieux: 1, min: 0, max: 180 },
-    { cle: 'jambeG', nom: 'Jambe tendue levée, gauche', unite: '°', mieux: 1, min: 0, max: 180 },
-    { cle: 'rotD', nom: 'Rotation du haut du dos, droite', unite: '°', mieux: 1, min: 0, max: 120 },
-    { cle: 'rotG', nom: 'Rotation du haut du dos, gauche', unite: '°', mieux: 1, min: 0, max: 120 }
+    { cle: 'doigts', zones: [LA], nom: 'Flexion avant, doigts-sol', unite: 'cm', mieux: -1, aide: 'distance entre les doigts et le sol ; 0 s\'il le touche', min: -40, max: 100 },
+    { cle: 'assis', zones: [LA], nom: 'Flexion assise, doigts-mur', unite: 'cm', mieux: -1, aide: 'jambes tendues, pieds à plat contre un mur ; 0 s\'il le touche', min: 0, max: 100, facultatif: true },
+    { cle: 'jambeD', zones: [LA, HA], nom: 'Jambe tendue levée, droite', unite: '°', mieux: 1, min: 0, max: 180, milieu: true },
+    { cle: 'jambeDa', zones: [LA, HA], nom: 'Jambe tendue avec sangle, droite', unite: '°', mieux: 1, min: 0, max: 180, facultatif: true, milieu: true },
+    { cle: 'jambeG', zones: [LA, HA], nom: 'Jambe tendue levée, gauche', unite: '°', mieux: 1, min: 0, max: 180, milieu: true },
+    { cle: 'jambeGa', zones: [LA, HA], nom: 'Jambe tendue avec sangle, gauche', unite: '°', mieux: 1, min: 0, max: 180, facultatif: true, milieu: true },
+    { cle: 'rotD', zones: [CO], nom: 'Rotation du haut du dos, droite', unite: '°', mieux: 1, min: 0, max: 120 },
+    { cle: 'rotG', zones: [CO], nom: 'Rotation du haut du dos, gauche', unite: '°', mieux: 1, min: 0, max: 120 },
+    { cle: 'brasD', zones: [EP], nom: 'Lever de bras dos au mur, droite', unite: 'cm', mieux: -1, aide: 'bas du dos contre le mur, distance entre le pouce et le mur ; 0 s\'il le touche', min: 0, max: 150 },
+    { cle: 'brasG', zones: [EP], nom: 'Lever de bras dos au mur, gauche', unite: 'cm', mieux: -1, aide: 'même consigne', min: 0, max: 150 }
   ];
+  // Sans zone (séances d'avant), toutes les mesures.
+  const mesuresPour = zone => MESURES.filter(m => !zone || m.zones.includes(zone));
+  // Test intermédiaire (option de l'étape 1) : la jambe est remesurée juste après le repos 2, avant tout mouvement.
+  const MILIEU = MESURES.filter(m => m.milieu);
+  const ZONES_MILIEU = [LA, HA];   // le test intermédiaire porte sur la jambe : zones où elle est testée
+  const MARGE = 6;   // degrés : en dessous, un écart de jambe peut venir de la mesure elle-même
   const ETAPES = { 1: 'Mobilisation', 2: 'Activation', 3: 'Intégration' };
   const LETTRES = { 1: 'M', 2: 'A', 3: 'I' };
   // Blocs de la mobilisation (étape 1), dans l'ordre de la séance, avec leur durée indicative.
+  // facultatif : partie vide au départ, on y ajoute ce qu'on veut.
   const BLOCS = [
+    { cle: 'sensoriel', cat: 'Sensoriel', facultatif: true },
     { cle: 'automassage', cat: 'Automassage', min: 7 },
     { cle: 'mobilisation', cat: 'Mobilisation', min: 8 },
     { cle: 'amplitude', cat: 'Amplitude', min: 6 }
@@ -96,6 +111,103 @@
     return { rm: b.rm - a.rm, fc: b.fc - a.fc, fiable: r.length === 0, raison: r.join(' | ') };
   }
 
+  /* Pistes tirées du bilan (flexion avant et jambe tendue). Repères de travail, pas des normes : à ajuster ici.
+     Un écart « seul / avec aide » net suggère une amplitude disponible mais peu utilisée. */
+  const REPERES = { ecartNet: 10, ecartVerif: 5, jambe: 70, assis: 5 };
+  const EXOS_PISTE = {
+    controle: { sensoriel: ['sen-jambe-meme-angle'], mobilisation: ['han-elevation-active-des-jambes'] },
+    raide: { automassage: ['lig-rouleau-sur-les-mollets', 'han-rouleau-devant-et-derriere-les-cuisses'], amplitude: ['lig-arriere-des-cuisses-avec-sangle'] },
+    mixte: { automassage: ['lig-rouleau-sur-les-mollets', 'han-rouleau-devant-et-derriere-les-cuisses'], mobilisation: ['han-elevation-active-des-jambes'], amplitude: ['lig-arriere-des-cuisses-avec-sangle'] },
+    coordination: { sensoriel: ['sen-bassin-retrouver-la-position'], mobilisation: ['han-inclinaison-pelvienne-bascules-du-bassin'] },
+    dos: { automassage: ['col-balle-dans-le-haut-du-dos-contre-le-mur'], mobilisation: ['col-chat-et-vache'], amplitude: ['col-posture-de-l-enfant'] },
+    apprehension: { sensoriel: ['sen-scan-des-appuis'] }
+  };
+  // Zones où seules certaines pistes remplissent la séance (les autres, de jambe ou de bassin, sortiraient de la zone).
+  const ZONES_PISTE = { [CO]: ['dos', 'apprehension'], [EP]: ['apprehension'] };
+  const ecartAide = (m, c) => m && num(m['jambe' + c]) && num(m['jambe' + c + 'a']) ? m['jambe' + c + 'a'] - m['jambe' + c] : null;
+  function pistes(m, obs, zone) {
+    m = m || {}; obs = obs || {};
+    const permis = ZONES_PISTE[zone] || null;
+    if (obs.douleur === 'oui') return { douleur: true, lignes: [{ type: 'stop', titre: 'Douleur pendant un test', texte: 'Pas de piste proposée. Arrêter ce test ; avis médical si la douleur dure ou descend dans la jambe.' }], exos: {} };
+    const lignes = [], types = [];
+    const ajout = (type, titre, texte) => { const hors = !!permis && !permis.includes(type); lignes.push({ type, titre, texte, hors }); if (EXOS_PISTE[type] && !hors && !types.includes(type)) types.push(type); };
+    [['D', 'droite'], ['G', 'gauche']].forEach(([c, nom]) => {
+      const d = ecartAide(m, c); if (d === null) return;
+      const t = 'Jambe ' + nom + ' : ' + signe(d, f0) + '° avec la sangle';
+      if (d <= -3) ajout('refaire', t, 'Moins bien avec aide : refaire la mesure.');
+      else if (m['jambe' + c] >= REPERES.jambe) ajout('ok', t, d >= REPERES.ecartVerif ? 'Amplitude correcte seul. Un écart avec la sangle est courant.' : 'Pas d\'écart clair, amplitude correcte.');
+      else if (d >= REPERES.ecartVerif && m['jambe' + c + 'a'] < REPERES.jambe) {   // limitée même avec aide : d'abord raide
+        if (d > REPERES.ecartNet) ajout('mixte', t, 'Limitée même avec la sangle, et encore plus seule : d\'abord raide. Relâcher et étirer, avec un peu de travail actif.');
+        else ajout('raide', t, 'Limitée même avec la sangle : plutôt raide. Relâcher et étirer.');
+      }
+      else if (d > REPERES.ecartNet) ajout('controle', t, 'Écart net : amplitude disponible, mal utilisée seul. Sentir et contrôler d\'abord.');
+      else if (d >= REPERES.ecartVerif) ajout('controle', t, 'À vérifier : refaire le test après les exercices.');
+      else ajout('raide', t, 'Pas d\'écart clair et amplitude limitée : plutôt raide. Relâcher et étirer.');
+    });
+    if (num(m.doigts) && num(m.assis) && m.doigts > 0) {
+      const d = m.doigts - m.assis, t = 'Flexion avant : ' + f0(m.doigts) + ' cm debout, ' + f0(m.assis) + ' cm assis';
+      const j = [m.jambeD, m.jambeG].filter(num);
+      if (d >= REPERES.assis) ajout('coordination', t, 'Mieux assis : plutôt la coordination, l\'équilibre ou l\'appréhension. Bascules du bassin.');
+      else if (m.doigts < REPERES.assis) ajout('ok', t, 'Flexion peu limitée.');
+      else if (!j.length) ajout('info', t, 'Limitée dans les deux positions : mesurer aussi la jambe tendue.');
+      else if (Math.min(...j) >= REPERES.jambe) ajout('dos', t, 'Limitée dans les deux positions, jambes correctes : regarder l\'enroulement du dos.');
+      else ajout('info', t, 'Limitée dans les deux positions, jambe aussi : suivre la piste de la jambe.');
+    }
+    if (obs.bassin === 'peu') ajout('coordination', 'Le bassin bascule peu', 'Bascules du bassin, assis puis debout.');
+    if (obs.dos === 'plat') ajout('dos', 'Une zone du dos reste plate', 'Enroulement lent de la colonne.');
+    if (obs.apprehension === 'oui') ajout('apprehension', 'Appréhension', 'Calmer d\'abord : respiration, appuis au sol, petite amplitude.');
+    const exos = {};
+    types.forEach(t => Object.entries(EXOS_PISTE[t]).forEach(([b, ids]) => { exos[b] = exos[b] || []; ids.forEach(i => { if (!exos[b].includes(i) && exos[b].length < (b === 'mobilisation' ? 2 : 1)) exos[b].push(i); }); }));
+    return { douleur: false, lignes, exos };
+  }
+  /* ---- test intermédiaire ---- */
+  const aMilieu = s => !!(s && s.milieu && MILIEU.some(m => num(s.milieu[m.cle])));
+  const partieCentrale = s => s.format === 'repos' ? 'le repos calme' : 'la respiration';
+  const gain = v => signe(v, f0) + '°' + (Math.abs(v) < MARGE ? ' (incertain)' : '');
+  // Une phrase par mesure : ce qui est gagné avant de bouger, puis pendant le travail.
+  function lignesMilieu(s) {
+    if (!aMilieu(s)) return [];
+    return MILIEU.map(m => {
+      const a = s.avant && s.avant[m.cle], b = s.milieu[m.cle], c = s.apres && s.apres[m.cle];
+      const g1 = ecart(a, b), g2 = ecart(b, c); if (g1 === null) return null;
+      return m.nom + ' : ' + gain(g1) + ' après ' + partieCentrale(s) + (g2 === null ? '' : ', ' + gain(g2) + ' après le travail') + '.';
+    }).filter(Boolean);
+  }
+  const NOTE_MARGE = '« Incertain » : moins de ' + MARGE + '°, cela peut venir de la mesure elle-même.';
+  // Gain moyen des deux jambes entre le début et le test intermédiaire ; aide = true pour les mesures avec sangle.
+  function gainMilieu(s, aide) {
+    if (!aMilieu(s)) return null;
+    const v = ['jambeD', 'jambeG'].map(k => ecart(s.avant && s.avant[k + (aide ? 'a' : '')], s.milieu[k + (aide ? 'a' : '')])).filter(num);
+    return v.length ? v.reduce((p, q) => p + q, 0) / v.length : null;
+  }
+  // Respiration guidée contre repos calme : gain moyen avant de bouger, sur les séances qui ont le test intermédiaire.
+  function comparaisonMilieu(seances) {
+    const moy = l => l.length ? l.reduce((p, q) => p + q, 0) / l.length : null;
+    const groupe = f => {
+      const l = seances.filter(s => aMilieu(s) && !sansGuide(s) && (s.format === 'repos' ? 'repos' : 'respiration') === f);
+      const seul = l.map(s => gainMilieu(s, false)).filter(num), aide = l.map(s => gainMilieu(s, true)).filter(num);
+      return { n: seul.length, seul: moy(seul), nAide: aide.length, aide: moy(aide) };
+    };
+    const r = groupe('respiration'), c = groupe('repos');
+    let texte;
+    if (!r.n || !c.n) texte = 'Il faut des séances des deux types pour comparer.';
+    else if (Math.min(r.n, c.n) < 2) texte = 'Encore trop peu de séances pour comparer : au moins 2 de chaque type.';
+    else {
+      const d = r.seul - c.seul;
+      if (Math.abs(d) < MARGE) texte = 'Différence de ' + f1(Math.abs(d)) + '° entre les deux : trop petite pour dire que l\'un fait mieux que l\'autre.';
+      else texte = 'En moyenne, la jambe gagne ' + f1(Math.abs(d)) + '° de ' + (d > 0 ? 'plus' : 'moins') + ' après la respiration guidée qu\'après le repos calme. À confirmer sur d\'autres séances.';
+    }
+    return { respiration: r, repos: c, texte };
+  }
+  // À la fin : ce que le client fait seul a-t-il rejoint ce qu'il faisait avec aide au début ?
+  function bilanAide(av, ap) {
+    return [['D', 'droite'], ['G', 'gauche']].map(([c, nom]) => {
+      const e1 = ecartAide(av, c), e2 = ecartAide(ap, c), k = 'jambe' + c;
+      if (e1 === null || !num(ap && ap[k])) return null;
+      return { nom, e1, e2, rejoint: e1 >= REPERES.ecartVerif && ap[k] >= av[k + 'a'] - 2 };
+    }).filter(Boolean);
+  }
+
   // Phrase prudente : décrit les chiffres sans conclure sur le stress ou les muscles.
   function lecture(s) {
     const c = comparaison(s);
@@ -118,9 +230,9 @@
   const nomPhase = (id, s) => ({
     calme: 'Retour au calme', repos1: sansGuide(s) ? 'Repos de début' : 'Repos 1',
     central: s.format === 'repos' ? 'Repos calme' : 'Respiration guidée', repos2: sansGuide(s) ? 'Repos de fin' : 'Repos 2',
-    mobilisation: 'Mobilisation', activation: 'Activation', integration: 'Intégration', retour: 'Retour au calme (fin)'
+    milieu: 'Test intermédiaire', mobilisation: 'Mobilisation', activation: 'Activation', integration: 'Intégration', retour: 'Retour au calme (fin)'
   }[id] || id);
-  const COURT = { calme: 'Calme', repos1: 'Repos 1', central: 'Respir.', repos2: 'Repos 2', mobilisation: 'Mobilisation', activation: 'Activation', integration: 'Intégration', retour: 'Calme' };
+  const COURT = { calme: 'Calme', repos1: 'Repos 1', central: 'Respir.', repos2: 'Repos 2', milieu: 'Test', mobilisation: 'Mobilisation', activation: 'Activation', integration: 'Intégration', retour: 'Calme' };
   const TRAVAIL = ['mobilisation', 'activation', 'integration'];
   const PIED = 'Douleur et raideur notées à la main, amplitudes à la main ou au téléphone ; mesure cardiaque par ceinture Polar H10. Sans valeur médicale.';
 
@@ -203,13 +315,21 @@
       nomsSequence(s).forEach(([c, n]) => texte(c + ' : ' + n));
     }
     titre('Mobilité et ressenti');
-    ligne(['', 'Avant', 'Après', 'Écart'], x, true);
-    const av = s.avant || {}, ap = s.apres || {};
-    ligne(['Douleur (0 à 10)', f0(av.douleur), f0(ap.douleur), signe(ecart(av.douleur, ap.douleur))], x);
-    ligne(['Raideur (0 à 10)', f0(av.raideur), f0(ap.raideur), signe(ecart(av.raideur, ap.raideur))], x);
-    MESURES.forEach(m => ligne([m.nom + ' (' + m.unite + ')', f1(av[m.cle]), f1(ap[m.cle]), signe(ecart(av[m.cle], ap[m.cle]))], x));
-    texte('Pour les doigts-sol, un écart négatif est un progrès. Pour les angles, c\'est un écart positif.', { gris: true, taille: 8.5 });
+    const av = s.avant || {}, ap = s.apres || {}, avecMilieu = aMilieu(s), mi = avecMilieu ? s.milieu : {};
+    // Colonne « Milieu » seulement si le test intermédiaire a été fait ; vide pour ce qui n'y est pas mesuré.
+    const rang = (nom, a, m, b, e, gras) => ligne(avecMilieu ? [nom, a, m, b, e] : [nom, a, b, e], avecMilieu ? [15, 95, 120, 145, 170] : x, gras);
+    rang('', 'Avant', 'Milieu', 'Après', 'Écart', true);
+    rang('Douleur (0 à 10)', f0(av.douleur), '', f0(ap.douleur), signe(ecart(av.douleur, ap.douleur)));
+    rang('Raideur (0 à 10)', f0(av.raideur), '', f0(ap.raideur), signe(ecart(av.raideur, ap.raideur)));
+    MESURES.filter(m => num(av[m.cle]) || num(ap[m.cle]) || num(mi[m.cle]) || (!m.facultatif && mesuresPour(s.zone).includes(m))).forEach(m => rang(m.nom + ' (' + m.unite + ')', f1(av[m.cle]), m.milieu ? f1(mi[m.cle]) : '', f1(ap[m.cle]), signe(ecart(av[m.cle], ap[m.cle]))));
+    bilanAide(av, ap).forEach(b => rang('Écart seul / avec sangle, ' + b.nom + ' (°)', f0(b.e1), f0(ecartAide(mi, b.nom === 'droite' ? 'D' : 'G')), f0(b.e2), signe(ecart(b.e1, b.e2))));
+    texte('Pour les distances en cm, un écart négatif est un progrès. Pour les angles, c\'est un écart positif.', { gris: true, taille: 8.5 });
     if (s.repere) texte('Test repère de ce client : ' + s.repere, { gris: true, taille: 8.5 });
+    if (lignesMilieu(s).length) {
+      titre('Test intermédiaire : d\'où vient le gain ?');
+      lignesMilieu(s).forEach(l => texte(l));
+      texte('« Milieu » : mesure faite juste après le repos 2, avant tout mouvement. ' + NOTE_MARGE + ' Une seule séance ne dit pas si c\'est la respiration qui agit : comparer avec des séances « repos calme ».', { gris: true, taille: 8.5 });
+    }
     const min = (s.dureeRepos || 180) / 60;
     titre(sg ? 'Cœur au repos (' + min + ' min au début et à la fin de la séance)' : 'Cœur au repos (' + min + ' min avant et après la partie centrale)');
     const c = comparaison(s), r1 = s.repos1 || {}, r2 = s.repos2 || {};
@@ -260,13 +380,28 @@
       courbes('Flexion avant, doigts-sol (cm, plus bas = mieux)', lab, et, [{ nom: 'Doigts-sol', couleur: 'orange', vals: av('doigts') }]);
       courbes('Jambe tendue levée (°, plus haut = mieux)', lab, et, [{ nom: 'Droite', couleur: 'vert', vals: av('jambeD') }, { nom: 'Gauche', couleur: 'violet', vals: av('jambeG') }]);
       courbes('Rotation du haut du dos (°, plus haut = mieux)', lab, et, [{ nom: 'Droite', couleur: 'vert', vals: av('rotD') }, { nom: 'Gauche', couleur: 'violet', vals: av('rotG') }]);
+      courbes('Lever de bras dos au mur, distance pouce-mur (cm, plus bas = mieux)', lab, et, [{ nom: 'Droite', couleur: 'vert', vals: av('brasD') }, { nom: 'Gauche', couleur: 'violet', vals: av('brasG') }]);
       courbes('RMSSD au repos (ms), au début et à la fin', lab, et, [{ nom: 'Début', couleur: 'gris', vals: repos('repos1', 'rm') }, { nom: 'Fin', couleur: 'vert', vals: repos('repos2', 'rm') }]);
       courbes('Fréquence cardiaque pendant le travail (bpm)', lab, et, [{ nom: 'Moyenne', couleur: 'orange', vals: travail('fc') }, { nom: 'Maximale', couleur: 'bleu', vals: travail('max') }]);
     }
     titre('Au début de chaque séance (ce qui a été conservé)');
-    const x = [15, 42, 62, 84, 106, 128, 150, 172];
-    ligne(['Date', 'Douleur', 'Raideur', 'Doigts', 'Jambe D', 'Jambe G', 'Rot. D', 'Rot. G'], x, true);
-    S.forEach(s => { const a = s.avant || {}; ligne([lib(s), f0(a.douleur), f0(a.raideur), f1(a.doigts), f0(a.jambeD), f0(a.jambeG), f0(a.rotD), f0(a.rotG)], x); });
+    // Une colonne par test réellement fait au moins une fois.
+    const COLS = [['douleur', 'Douleur', f0], ['raideur', 'Raideur', f0]].concat([['doigts', 'Doigts', f1], ['jambeD', 'Jambe D', f0], ['jambeG', 'Jambe G', f0], ['rotD', 'Rot. D', f0], ['rotG', 'Rot. G', f0], ['brasD', 'Bras D', f1], ['brasG', 'Bras G', f1]]
+      .filter(([k]) => S.some(s => s.avant && num(s.avant[k]))));
+    const pasCol = Math.min(22, 153 / COLS.length), x = [15].concat(COLS.map((c, i) => 42 + i * pasCol));
+    ligne(['Date'].concat(COLS.map(c => c[1])), x, true);
+    S.forEach(s => { const a = s.avant || {}; ligne([lib(s)].concat(COLS.map(([k, , f]) => f(a[k]))), x); });
+    const TI = S.filter(s => gainMilieu(s, false) !== null || gainMilieu(s, true) !== null);
+    if (TI.length) {
+      titre('Test intermédiaire : respiration guidée ou repos calme ?');
+      texte('Gain de la jambe tendue entre le début et le milieu de séance, avant tout mouvement. Moyenne des deux jambes.', { gris: true, taille: 8.5 });
+      const c = comparaisonMilieu(S), q = [15, 85, 115, 150], g = v => num(v) ? signe(v) + '°' : '–';
+      ligne(['Entre les deux mesures', 'Séances', 'Jambe seule', 'Avec sangle'], q, true);
+      [['respiration', 'Respiration guidée'], ['repos', 'Repos calme']].forEach(([f, l]) => ligne([l, Math.max(c[f].n, c[f].nAide), g(c[f].seul), g(c[f].aide)], q));
+      texte(c.texte, { style: 'bold' });
+      ligne(['Séance', 'Entre les deux', 'Droite, seule', 'Gauche, seule'], q, true);
+      TI.forEach(s => ligne([lib(s), s.format === 'repos' ? 'repos calme' : 'respiration', g(ecart(s.avant && s.avant.jambeD, s.milieu.jambeD)), g(ecart(s.avant && s.avant.jambeG, s.milieu.jambeG))], q));
+    }
     titre('Cœur au repos, au début puis à la fin (ou après la respiration)');
     const y2 = [15, 42, 85, 125, 155];
     ligne(['Date', 'Entre les deux repos', 'RMSSD (ms)', 'FC (bpm)', 'Signal'], y2, true);
@@ -293,7 +428,7 @@
     }
     const Z = S.filter(s => s.zone || nomsSequence(s).length);
     if (Z.length) {
-      titre('Zones et exercices de mobilisation');
+      titre('Zones et exercices');
       Z.forEach(s => texte(lib(s) + ' · ' + (s.zone || 'zone non notée') + (nomsSequence(s).length ? ' : ' + nomsSequence(s).map(p => p[1]).join(', ') : '')));
     }
     texte('Sur une seule personne et peu de séances, ces comparaisons restent des indications, pas des preuves.', { gris: true });
@@ -301,6 +436,6 @@
     return doc;
   }
 
-  const API = { MESURES, ETAPES, BLOCS, REPOS, MAX_EXOS, listeExos, nomsSequence, DOMICILE, TRAVAIL, lireNombre, resumeRepos, resumeFC, courbeDepuisBins, criterePassage, comparaison, lecture, rapportSeance, rapportEvolution, etapeDe, etiquette, tag, sansGuide, f0, f1, signe, ecart, jj };
+  const API = { pistes, bilanAide, aMilieu, lignesMilieu, NOTE_MARGE, gainMilieu, comparaisonMilieu, MILIEU, ZONES_MILIEU, MESURES, mesuresPour, ETAPES, BLOCS, REPOS, MAX_EXOS, listeExos, nomsSequence, DOMICILE, TRAVAIL, lireNombre, resumeRepos, resumeFC, courbeDepuisBins, criterePassage, comparaison, lecture, rapportSeance, rapportEvolution, etapeDe, etiquette, tag, sansGuide, f0, f1, signe, ecart, jj };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.VFCSeance = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

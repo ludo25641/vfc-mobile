@@ -1,20 +1,145 @@
 {
   "version": 1,
-  "miseAJour": "2026-12-21",
-  "note": "Bibliothèque d'exercices rehab, étape 1 Mobilisation. Source de travail : tableau Claude « Bibliothèque d'exercices rehab ». Pas encore utilisée par l'appli.",
+  "miseAJour": "2026-12-23",
+  "note": "Bibliothèque d'exercices rehab, étape 1 Mobilisation. Source de travail : tableau Claude « Bibliothèque d'exercices rehab ».",
   "zones": [
     "Hanches",
     "Colonne et cage thoracique",
     "Ligne arrière",
-    "Épaules et omoplates"
+    "Épaules et omoplates",
+    "Toutes zones"
   ],
   "categories": [
     "Test repère",
+    "Sensoriel",
     "Automassage",
     "Mobilisation",
     "Amplitude"
   ],
   "exercices": [
+    {
+      "id": "sen-scan-des-appuis",
+      "zone": "Toutes zones",
+      "categorie": "Sensoriel",
+      "exercice": "Scan des appuis",
+      "consigne": "Allongé sur le dos, genoux pliés si besoin. Sentir ce qui touche le sol : talons, bassin, côtes, tête. Quel côté est le plus lourd ? Observer sans corriger.",
+      "duree": "2 min",
+      "attention": "Position confortable, yeux ouverts ou fermés au choix",
+      "statut": "À valider",
+      "source": "Proposition Claude (23/12)",
+      "preuve": "À rechercher",
+      "aussiPour": []
+    },
+    {
+      "id": "sen-bercement-lent",
+      "zone": "Toutes zones",
+      "categorie": "Sensoriel",
+      "exercice": "Bercement lent",
+      "consigne": "Allongé sur le dos, genoux pliés, pieds au sol. Pousser doucement dans les pieds : le corps glisse de quelques millimètres vers la tête, puis revient. Rythme lent et régulier.",
+      "duree": "2 min",
+      "attention": "Mâchoire et nuque relâchées. Arrêter si vertige, nausée",
+      "statut": "À valider",
+      "source": "Proposition Claude (23/12)",
+      "preuve": "À rechercher",
+      "aussiPour": []
+    },
+    {
+      "id": "sen-suivre-le-pouce-des-yeux",
+      "zone": "Toutes zones",
+      "categorie": "Sensoriel",
+      "exercice": "Suivre le pouce, yeux seuls",
+      "consigne": "Assis, bras tendu, pouce levé à hauteur des yeux. Déplacer le bras lentement de gauche à droite et suivre le pouce des yeux, tête immobile.",
+      "duree": "5 allers-retours lents",
+      "attention": "Arrêter si vertige, nausée, vision double ou mal de tête",
+      "statut": "À valider",
+      "source": "Proposition Claude (23/12)",
+      "preuve": "À rechercher",
+      "aussiPour": []
+    },
+    {
+      "id": "sen-suivre-le-pouce-tete-et-buste",
+      "zone": "Toutes zones",
+      "categorie": "Sensoriel",
+      "exercice": "Suivre le pouce, tête et buste",
+      "consigne": "Assis, bras tendu, pouce levé. Déplacer le bras lentement de gauche à droite : les yeux, la tête puis le buste suivent le pouce.",
+      "duree": "5 allers-retours lents",
+      "attention": "Sans forcer sur le cou. Arrêter si vertige, nausée, vision double ou mal de tête",
+      "statut": "À valider",
+      "source": "Proposition Claude (23/12)",
+      "preuve": "À rechercher",
+      "aussiPour": []
+    },
+    {
+      "id": "sen-pouce-fixe-tete-tourne",
+      "zone": "Toutes zones",
+      "categorie": "Sensoriel",
+      "exercice": "Pouce fixe, la tête tourne",
+      "consigne": "Assis, bras tendu, pouce immobile devant soi. Garder les yeux sur le pouce et tourner lentement la tête de gauche à droite, petite amplitude.",
+      "duree": "5 allers-retours lents",
+      "attention": "Le plus stimulant des cinq : à proposer en dernier. Arrêter si vertige, nausée, vision double ou mal de tête",
+      "statut": "À valider",
+      "source": "Proposition Claude (23/12)",
+      "preuve": "À rechercher",
+      "aussiPour": []
+    },
+    {
+      "id": "sen-deux-index",
+      "zone": "Épaules et omoplates",
+      "categorie": "Sensoriel",
+      "exercice": "Les deux index, yeux fermés",
+      "consigne": "Assis, yeux fermés. Le praticien place un bras du client, index levé. Avec l'autre main, venir toucher cet index avec le sien. Mesurer l'écart entre les deux index (cm).",
+      "duree": "6 essais, en changeant de côté et de hauteur",
+      "attention": "Sans douleur à l'épaule. En test, donner le résultat seulement à la fin",
+      "statut": "À valider",
+      "source": "Idée de Ludo (23/12)",
+      "preuve": "À rechercher",
+      "aussiPour": []
+    },
+    {
+      "id": "sen-nuque-retour-au-centre",
+      "zone": "Colonne et cage thoracique",
+      "categorie": "Sensoriel",
+      "exercice": "Nuque, retrouver le centre",
+      "consigne": "Assis, yeux fermés. Tourner doucement la tête d'un côté, puis revenir exactement au milieu. Mesurer l'écart avec le point de départ (laser sur un bandeau, dirigé vers un mur).",
+      "duree": "6 essais, 3 par côté",
+      "attention": "Lent, sans aller en fin de rotation. Arrêter si vertige, nausée ou douleur. Ne jamais diriger le laser vers des yeux",
+      "statut": "À valider",
+      "source": "Proposition Claude (23/12)",
+      "preuve": "À rechercher",
+      "aussiPour": [
+        "Épaules et omoplates"
+      ]
+    },
+    {
+      "id": "sen-bassin-retrouver-la-position",
+      "zone": "Hanches",
+      "categorie": "Sensoriel",
+      "exercice": "Bassin, retrouver la position",
+      "consigne": "Assis, yeux fermés. Choisir une position confortable du bassin et la mémoriser, faire deux bascules lentes, puis revenir à la même position. Exercice de ressenti, sans mesure.",
+      "duree": "5 à 6 essais",
+      "attention": "Petite amplitude, pas de douleur lombaire",
+      "statut": "À valider",
+      "source": "Proposition Claude (23/12)",
+      "preuve": "À rechercher",
+      "aussiPour": [
+        "Ligne arrière"
+      ]
+    },
+    {
+      "id": "sen-jambe-meme-angle",
+      "zone": "Ligne arrière",
+      "categorie": "Sensoriel",
+      "exercice": "Jambe tendue, retrouver le même angle",
+      "consigne": "Allongé sur le dos, yeux fermés. Monter une jambe tendue à un angle confortable, tenir 3 s, redescendre, puis retrouver le même angle. Mesurer l'écart avec le téléphone sur le tibia.",
+      "duree": "3 essais par côté",
+      "attention": "Rester sous l'étirement maximal, bassin stable",
+      "statut": "À valider",
+      "source": "Proposition Claude (23/12)",
+      "preuve": "À rechercher",
+      "aussiPour": [
+        "Hanches"
+      ]
+    },
     {
       "id": "han-elevation-active-jambe-tendue",
       "zone": "Hanches",
