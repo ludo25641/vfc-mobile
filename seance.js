@@ -36,7 +36,8 @@
   ];
   // Exercices proposés d'office à un client sans séance précédente sur cette zone. Sans liste ici : le premier de la zone.
   const DEFAUTS = {
-    'Ligne arrière': { automassage: ['lig-balle-sous-le-pied', 'lig-rouleau-sur-les-mollets', 'lig-rouleau-derriere-les-cuisses'] }
+    'Ligne arrière': { automassage: ['lig-balle-sous-le-pied', 'lig-rouleau-sur-les-mollets', 'lig-rouleau-derriere-les-cuisses'] },
+    'Hanches': { mobilisation: ['han-roll-down-assis-sur-box', 'lig-charniere-de-hanche-avec-baton'] }
   };
   const MAX_EXOS = 3;
   const REPOS = 120;   // durée des repos mesurés (s) ; 180 dans les séances d'avant le 22/12/2026

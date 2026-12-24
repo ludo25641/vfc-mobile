@@ -181,6 +181,19 @@
       "aussiPour": []
     },
     {
+      "id": "han-roll-down-assis-sur-box",
+      "zone": "Hanches",
+      "categorie": "Mobilisation",
+      "exercice": "Roll down assis sur box",
+      "consigne": "Assis au bord de la box, pieds calés. Basculer le bassin en arrière, reculer lentement sur l'expiration, puis revenir en ramenant le bassin au-dessus des hanches. D'abord dos rond, puis dos plat.",
+      "duree": "4 à 5 dos rond, puis 4 à 5 dos plat",
+      "attention": "Petite amplitude au début. Arrêter si ça tire dans le bas du dos. Ostéoporose : dos plat seulement, avec peu de recul",
+      "statut": "À valider",
+      "source": "Idée de Ludo (24/12)",
+      "preuve": "À rechercher",
+      "aussiPour": []
+    },
+    {
       "id": "han-elevation-active-des-jambes",
       "zone": "Hanches",
       "categorie": "Mobilisation",

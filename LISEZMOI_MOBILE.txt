@@ -90,6 +90,7 @@ SEANCE REHAB (45 min, un seul client)
      Les séances d'avant le 24/12/2026 n'ont pas cette partie : éviter de les comparer directement aux nouvelles.
    - Ligne arrière, client sans séance précédente sur cette zone : balle sous le pied, mollets et arrière des cuisses
      sont proposés d'office (DEFAUTS dans seance.js). Sinon, l'appli reprend le choix de la dernière séance.
+     Hanches, même règle : roll down assis sur box, puis charnière de hanche.
    - Case « Exercice fait » sous chaque exercice. Vue praticien : les graphes de la page Cohérence cardiaque.
    - Angles au téléphone (bilans avant et après) : bouton « Mesurer », une mesure par test, « Refaire » si elle est ratée.
      Jambe tendue : téléphone sur le devant du tibia. Rotation : à la verticale sur le sternum, bras croisés.
